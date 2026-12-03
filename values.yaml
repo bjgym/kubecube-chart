@@ -42,6 +42,8 @@ global:
     # cube's reference to it are rendered whenever kubecube is enabled, so cube
     # can start in the default (off) state.
     mcp: "false"
+    # The agent runtime & E2E benchmark environment component. Pivot-side singleton.
+    agentenv: "false"
 
   # imagePullSecrets for all pods
   imagePullSecrets: [ ]
@@ -110,6 +112,13 @@ global:
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.0
     mcp: mcp:v0.1.0
+    agentenv: agentenv:v0.1.0
+    envd: agentenv-envd:v0.1.0
+    agentenvBrowser: agentenv-browser:v0.1.0
+    agentenvRuntimeNodePython: agentenv-runtime-node-python:v0.1.0
+    agentenvRuntimeJava: agentenv-runtime-java:v0.1.0
+    agentenvRuntimeGo: agentenv-runtime-go:v0.1.0
+    agentenvPostgres: postgres:16-alpine
     ingressController: ingress-nginx-controller:v1.2.0
     ingressControllerJob: ingress-nginx-kube-webhook-certgen:v1.1.1
     localPathStorageProvisioner: rancher-local-path-provisioner:v0.0.19-m
@@ -479,6 +488,53 @@ mcp:
     autoApproveCovered: true
   requests:
     maxAwaitPerSession: 1
+  nodeSelector: { }
+  affinity: { }
+  tolerations:
+    - key: node-role.kubernetes.io/master
+      operator: Exists
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+
+# The agent runtime & E2E benchmark environment component is rendered only when both
+# global.componentsEnable.kubecube and global.componentsEnable.agentenv are "true".
+agentenv:
+  image: ""
+  replicaCount: 1
+  cubeURL: ""
+  cubeCASecret: cube-tls-secret
+  cubeTLSServerName: ""
+  auditURL: ""
+  publicBaseURL: ""
+  pivotCluster: ""
+  # Dedicated listener port serving ONLY /llm/* for Runtime Pods, so pod NetworkPolicy
+  # egress does not expose the control-plane REST/MCP API on port 8080.
+  llmProxyPort: 8081
+  # Set true only when upstream LLM providers run on private/loopback endpoints (e.g. local vLLM).
+  allowPrivateLLMUpstream: false
+  envdImage: ""
+  browserImage: ""
+  gitImage: "docker.io/alpine/git:2.45.2"
+  socatImage: "docker.io/alpine/socat:latest"
+  db:
+    driver: "postgres"
+    dsn: ""
+    existingSecret: ""
+    bundledPostgresEnable: false
+    # Official postgres image (listens on 5432 and honours POSTGRES_* env vars).
+    # Clear this field to fall back to global.hub.registry/global.hub.project/global.images.agentenvPostgres.
+    image: "docker.io/library/postgres:16-alpine"
+    storageSize: "5Gi"
+    password: "agentenv-db-change-me"
+    resources: { }
+  # 32-byte AES-256-GCM key used to encrypt envd tokens, gateway credentials, and LLM master keys.
+  # Required (or provide agentenv.db.existingSecret) when db.dsn or db.bundledPostgresEnable is set;
+  # empty in memory-only dev mode generates an ephemeral key at startup.
+  encKey: ""
+  cubeServiceAccount:
+    accessKey: ""
+    secretKey: ""
+  resources: { }
   nodeSelector: { }
   affinity: { }
   tolerations:

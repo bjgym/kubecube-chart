@@ -1,0 +1,151 @@
+{{- if and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+{{- $secretName := include "kubecube.agentenvSecretName" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentenv
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/app: agentenv
+spec:
+  replicas: {{ .Values.agentenv.replicaCount | int }}
+  selector:
+    matchLabels:
+      kubecube.io/app: agentenv
+  template:
+    metadata:
+      labels:
+        kubecube.io/app: agentenv
+        app: agentenv
+    spec:
+      serviceAccountName: agentenv
+      automountServiceAccountToken: false
+      {{- with .Values.agentenv.nodeSelector }}
+      nodeSelector:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agentenv.affinity }}
+      affinity:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agentenv.tolerations }}
+      tolerations:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: agentenv
+          image: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.agentenv) .Values.agentenv.image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+          {{- toYaml .Values.agentenv.resources | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: llm-proxy
+              containerPort: {{ .Values.agentenv.llmProxyPort | default 8081 | int }}
+          env:
+            - name: AGENTENV_NAMESPACE
+              value: {{ template "kubecube.namespace" . }}
+            - name: AGENTENV_SERVICE
+              value: agentenv
+            - name: LLM_LISTEN_ADDR
+              value: {{ printf ":%d" (.Values.agentenv.llmProxyPort | default 8081 | int) | quote }}
+            - name: LLM_PROXY_PORT
+              value: {{ printf "%d" (.Values.agentenv.llmProxyPort | default 8081 | int) | quote }}
+            - name: LLM_ALLOW_PRIVATE_UPSTREAM
+              value: {{ ternary "true" "false" (.Values.agentenv.allowPrivateLLMUpstream | default false) | quote }}
+            - name: PIVOT_CLUSTER
+              value: {{ default (default "pivot-cluster" .Values.warden.containers.warden.args.cluster) .Values.agentenv.pivotCluster | quote }}
+            - name: CUBE_URL
+              value: {{ include "kubecube.agentenvCubeURL" . | quote }}
+            - name: CUBE_CA_FILE
+              value: /etc/cube-tls/ca.crt
+            - name: CUBE_TLS_SERVER_NAME
+              value: {{ include "kubecube.agentenvCubeTLSServerName" . | quote }}
+            {{- $auditURL := include "kubecube.agentenvAuditURL" . | trim }}
+            {{- if $auditURL }}
+            - name: AUDIT_URL
+              value: {{ $auditURL | quote }}
+            {{- end }}
+            - name: AGENTENV_PUBLIC_BASE_URL
+              value: {{ .Values.agentenv.publicBaseURL | quote }}
+            - name: ENVD_IMAGE
+              value: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.envd) .Values.agentenv.envdImage | quote }}
+            - name: BROWSER_IMAGE
+              value: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.agentenvBrowser) .Values.agentenv.browserImage | quote }}
+            - name: GIT_IMAGE
+              value: {{ .Values.agentenv.gitImage | quote }}
+            - name: SOCAT_IMAGE
+              value: {{ .Values.agentenv.socatImage | quote }}
+            - name: DB_DRIVER
+              value: {{ .Values.agentenv.db.driver | quote }}
+            - name: DB_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: DB_DSN
+                  optional: true
+            - name: ENC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: ENC_KEY
+                  optional: true
+            - name: CUBE_SERVICE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: CUBE_SERVICE_ACCESS_KEY
+                  optional: true
+            - name: CUBE_SERVICE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: CUBE_SERVICE_SECRET_KEY
+                  optional: true
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+          volumeMounts:
+            # Only cube's CA is mounted. tls.key never enters the pod.
+            - name: cube-ca
+              mountPath: /etc/cube-tls
+              readOnly: true
+      volumes:
+        - name: cube-ca
+          secret:
+            secretName: {{ required "agentenv.cubeCASecret must name the Secret that carries cube's ca.crt" .Values.agentenv.cubeCASecret }}
+            items:
+              - key: ca.crt
+                path: ca.crt
+---
+{{- end }}

@@ -9,5 +9,6 @@ metadata:
 # has no console entry and no page policy grant.
 data:
   netmgmt: {{ and (eq .Values.global.componentsEnable.netmgmt "true") (eq .Values.global.componentsEnable.kubecube "true") | ternary "true" "false" | quote }}
+  agentenv: {{ and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") | ternary "true" "false" | quote }}
 ---
 {{- end }}

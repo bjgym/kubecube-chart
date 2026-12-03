@@ -109,3 +109,33 @@ name, and cube's auto-generated certificate is issued for
 {{- regexReplaceAll "[:/].*$" $host "" -}}
 {{- end -}}
 {{- end -}}
+
+{{- define "kubecube.agentenvCubeURL" -}}
+{{- default (printf "https://kubecube.%s.svc.cluster.local:%v" (include "kubecube.namespace" .) .Values.kubecube.args.securePort) .Values.agentenv.cubeURL -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvCubeTLSServerName" -}}
+{{- if .Values.agentenv.cubeTLSServerName -}}
+{{- .Values.agentenv.cubeTLSServerName -}}
+{{- else -}}
+{{- $url := include "kubecube.agentenvCubeURL" . | trim -}}
+{{- $host := regexReplaceAll "^[a-zA-Z][a-zA-Z0-9+.-]*://" $url "" -}}
+{{- regexReplaceAll "[:/].*$" $host "" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvAuditURL" -}}
+{{- if .Values.agentenv.auditURL -}}
+{{- .Values.agentenv.auditURL -}}
+{{- else if eq .Values.global.componentsEnable.audit "true" -}}
+{{- printf "http://audit.%s.svc.cluster.local:8888" (include "kubecube.namespace" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvSecretName" -}}
+{{- if .Values.agentenv.db.existingSecret -}}
+{{- .Values.agentenv.db.existingSecret -}}
+{{- else -}}
+agentenv-secrets
+{{- end -}}
+{{- end -}}
