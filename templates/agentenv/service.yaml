@@ -1,0 +1,21 @@
+{{- if and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentenv
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/app: agentenv
+spec:
+  type: ClusterIP
+  selector:
+    kubecube.io/app: agentenv
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: llm-proxy
+      port: {{ .Values.agentenv.llmProxyPort | default 8081 | int }}
+      targetPort: llm-proxy
+---
+{{- end }}

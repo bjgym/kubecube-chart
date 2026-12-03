@@ -1,6 +1,19 @@
 # v1.8.3
 
 ## Feature
+- harden the optional `agentenv` chart manifests: remove duplicate `agentenv:`
+  blocks from `values.yaml`, switch bundled PostgreSQL to official
+  `postgres:16-alpine` with `pg_isready` probes, expose dedicated Pod-facing
+  LLM proxy port `8081` alongside `:8080`, enforce non-placeholder `encKey`
+  when a persistent DB is enabled, wire `SOCAT_IMAGE`/`PIVOT_CLUSTER`/conditional
+  `AUDIT_URL`, harden container `securityContext`, and use nginx
+  `$connection_upgrade` plus `client_max_body_size` for `/api/v1/agentenv/` and
+  `/mcp`
+- add the optional `agentenv` component (`kubecube-agentenv`, `envd`,
+  `agentenv-browser`, and tiered `agentenv-runtime-{node-python,java,go}`
+  images) behind `global.componentsEnable.agentenv`, including feature-config
+  flag gating, nginx WebSocket/SSE reverse proxy locations (`/api/v1/agentenv/`
+  and `/mcp`), and optional bundled PostgreSQL storage
 - grant the platform the Cilium CRDs — network policies, cluster-wide network
   policies, endpoints, identities and nodes — beside the calico ones it already
   held. Cilium is the CNI the installer now installs by default, and a member

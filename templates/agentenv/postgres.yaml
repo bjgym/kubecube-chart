@@ -1,0 +1,87 @@
+{{- if and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") .Values.agentenv.db.bundledPostgresEnable }}
+{{- $secretName := include "kubecube.agentenvSecretName" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentenv-postgres
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/app: agentenv-postgres
+spec:
+  clusterIP: None
+  selector:
+    kubecube.io/app: agentenv-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: agentenv-postgres
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/app: agentenv-postgres
+spec:
+  serviceName: agentenv-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      kubecube.io/app: agentenv-postgres
+  template:
+    metadata:
+      labels:
+        kubecube.io/app: agentenv-postgres
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: postgres
+          image: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.agentenvPostgres) .Values.agentenv.db.image | quote }}
+          imagePullPolicy: IfNotPresent
+          {{- with .Values.agentenv.db.resources }}
+          resources:
+          {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: agentenv
+            - name: POSTGRES_USER
+              value: agentenv
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: POSTGRES_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "agentenv", "-d", "agentenv"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "agentenv", "-d", "agentenv"]
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.agentenv.db.storageSize }}
+---
+{{- end }}

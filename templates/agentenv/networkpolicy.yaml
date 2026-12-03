@@ -1,0 +1,24 @@
+{{- if and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentenv-ingress
+  namespace: {{ template "kubecube.namespace" . }}
+spec:
+  podSelector:
+    matchLabels:
+      kubecube.io/app: agentenv
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.agentenv.llmProxyPort | default 8081 | int }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ template "kubecube.namespace" . }}
+      ports:
+        - protocol: TCP
+          port: 8080
+{{- end }}
