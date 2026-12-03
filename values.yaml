@@ -118,6 +118,7 @@ global:
     agentenvRuntimeNodePython: agentenv-runtime-node-python:v0.1.0
     agentenvRuntimeJava: agentenv-runtime-java:v0.1.0
     agentenvRuntimeGo: agentenv-runtime-go:v0.1.0
+    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.0
     agentenvPostgres: postgres:16-alpine
     ingressController: ingress-nginx-controller:v1.2.0
     ingressControllerJob: ingress-nginx-kube-webhook-certgen:v1.1.1

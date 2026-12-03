@@ -10,6 +10,7 @@ docker.io/kubecube/agentenv-browser:v0.1.0
 docker.io/kubecube/agentenv-runtime-node-python:v0.1.0
 docker.io/kubecube/agentenv-runtime-java:v0.1.0
 docker.io/kubecube/agentenv-runtime-go:v0.1.0
+docker.io/kubecube/agentenv-runtime-ubuntu:v0.1.0
 docker.io/library/postgres:16-alpine
 docker.io/alpine/git:2.45.2
 docker.io/alpine/socat:latest

@@ -10,6 +10,11 @@
   out, and the console's nginx exposes `/mcp` on the existing HTTPS NodePort.
   The app.kubecube.io CRDs and the platform side of the surface are not gated by
   this switch
+- add the Ubuntu agent runtime image (`agentenv-runtime-ubuntu`) to
+  `global.images` and `images.list`; the agentenv control plane seeds four
+  ready-to-use environment templates for Claude Code, Codex, OpenCode and DSH,
+  each starting the Multica daemon when `MULTICA_SERVER_URL` and
+  `MULTICA_TOKEN` are supplied
 - harden the optional `agentenv` chart manifests: remove duplicate `agentenv:`
   blocks from `values.yaml`, switch bundled PostgreSQL to official
   `postgres:16-alpine` with `pg_isready` probes, expose dedicated Pod-facing
