@@ -41,7 +41,7 @@ spec:
       {{- end }}
       containers:
         - name: postgres
-          image: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.agentenvPostgres) .Values.agentenv.db.image | quote }}
+          image: {{ default "docker.io/library/postgres:16-alpine" .Values.agentenv.db.image | quote }}
           imagePullPolicy: IfNotPresent
           {{- with .Values.agentenv.db.resources }}
           resources:

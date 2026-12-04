@@ -119,7 +119,6 @@ global:
     agentenvRuntimeJava: agentenv-runtime-java:v0.1.0
     agentenvRuntimeGo: agentenv-runtime-go:v0.1.0
     agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.0
-    agentenvPostgres: postgres:16-alpine
     ingressController: ingress-nginx-controller:v1.2.0
     ingressControllerJob: ingress-nginx-kube-webhook-certgen:v1.1.1
     localPathStorageProvisioner: rancher-local-path-provisioner:v0.0.19-m
@@ -523,7 +522,10 @@ agentenv:
     existingSecret: ""
     bundledPostgresEnable: false
     # Official postgres image (listens on 5432 and honours POSTGRES_* env vars).
-    # Clear this field to fall back to global.hub.registry/global.hub.project/global.images.agentenvPostgres.
+    # Like gitImage and socatImage above, this is a full third-party reference
+    # used verbatim: composing it with global.hub would point at a kubecube
+    # namespace that does not publish postgres. Clear it only to pin a
+    # mirror the cluster can reach.
     image: "docker.io/library/postgres:16-alpine"
     storageSize: "5Gi"
     password: "agentenv-db-change-me"

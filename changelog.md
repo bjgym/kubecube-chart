@@ -193,6 +193,16 @@
   job's "auto" path encodes them, and an unset value now fails at render time
   and names itself instead of rendering an empty Secret
 
+## Fix
+
+- resolve the bundled agentenv postgres from the full reference
+  `agentenv.db.image` verbatim, like `gitImage` and `socatImage`, instead of
+  composing it with `global.hub`: the composed fallback pointed at
+  `docker.io/kubecube/postgres:16-alpine`, a namespace that does not publish
+  postgres, and `verify-images` failed because the reference images.list
+  carries is `docker.io/library/postgres:16-alpine`. The unused
+  `global.images.agentenvPostgres` key is gone.
+
 ## Upgrade
 - the network management component is opt-in. Enabling it is one step -
   `global.componentsEnable.netmgmt: "true"` and an image in
