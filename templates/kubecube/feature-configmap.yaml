@@ -9,6 +9,10 @@ metadata:
 # has no console entry and no page policy grant.
 data:
   netmgmt: {{ and (eq .Values.global.componentsEnable.netmgmt "true") (eq .Values.global.componentsEnable.kubecube "true") | ternary "true" "false" | quote }}
+  # The MCP component's console entry point. Without this key the front end's
+  # FeatureService reads an undefined feature and the whole 智能体申请中心 page
+  # and its navigation entry are hidden even though the component is installed.
+  mcp: {{ and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq .Values.global.componentsEnable.kubecube "true") | ternary "true" "false" | quote }}
   agentenv: {{ and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") | ternary "true" "false" | quote }}
 ---
 {{- end }}
