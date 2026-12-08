@@ -507,9 +507,27 @@ agentenv:
   auditURL: ""
   publicBaseURL: ""
   pivotCluster: ""
-  # Dedicated listener port serving ONLY /llm/* for Runtime Pods, so pod NetworkPolicy
-  # egress does not expose the control-plane REST/MCP API on port 8080.
+  # Dedicated container listener serving /llm/* and the environment-scoped /mcp gateway
+  # for Runtime Pods, so pod NetworkPolicy egress does not expose the REST API on port 8080.
   llmProxyPort: 8081
+  # ClusterIP Service port advertised to Runtime Pods for both the LLM proxy and Pod MCP
+  # gateway. It targets llmProxyPort; keep both at 8081 unless a custom Service port is needed.
+  gatewayPort: 8081
+  # Phase 2 declarative preview ingress defaults. Empty baseDomain disables preview ingress;
+  # ingressClass and tlsSecret are optional overrides for the preview wildcard Ingress.
+  preview:
+    baseDomain: ""
+    ingressClass: ""
+    tlsSecret: ""
+  # Native application pipeline defaults. The cache PVC is created in the agentenv namespace
+  # and mounted by build Jobs when enabled; set existingClaim to reuse an existing claim.
+  pipeline:
+    builderImage: "gcr.io/kaniko-project/executor:v1.23.2-debug"
+    scriptImage: "docker.io/library/alpine:3.20"
+    cache:
+      enabled: false
+      existingClaim: ""
+      storageSize: "10Gi"
   # Set true only when upstream LLM providers run on private/loopback endpoints (e.g. local vLLM).
   allowPrivateLLMUpstream: false
   envdImage: ""

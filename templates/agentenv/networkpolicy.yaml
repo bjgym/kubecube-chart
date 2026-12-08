@@ -1,4 +1,4 @@
-{{- if and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -12,6 +12,8 @@ spec:
     - Ingress
   ingress:
     - ports:
+        # This container target port serves both the LLM proxy and the environment-scoped
+        # Pod MCP gateway. agentenv.gatewayPort is the matching Service port (8081 by default).
         - protocol: TCP
           port: {{ .Values.agentenv.llmProxyPort | default 8081 | int }}
     - from:

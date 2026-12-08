@@ -1,0 +1,16 @@
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") .Values.agentenv.pipeline.cache.enabled (not .Values.agentenv.pipeline.cache.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agentenv-build-cache
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/app: agentenv
+    agentenv.kubecube.io/component: pipeline-cache
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.agentenv.pipeline.cache.storageSize | quote }}
+{{- end }}

@@ -1,4 +1,4 @@
-{{- if and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -15,7 +15,7 @@ spec:
       port: 8080
       targetPort: http
     - name: llm-proxy
-      port: {{ .Values.agentenv.llmProxyPort | default 8081 | int }}
+      port: {{ .Values.agentenv.gatewayPort | default 8081 | int }}
       targetPort: llm-proxy
 ---
 {{- end }}

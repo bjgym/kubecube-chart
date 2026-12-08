@@ -1,5 +1,9 @@
-{{- if and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
+{{- $pipelineCachePVC := .Values.agentenv.pipeline.cache.existingClaim -}}
+{{- if and (not $pipelineCachePVC) .Values.agentenv.pipeline.cache.enabled -}}
+{{- $pipelineCachePVC = "agentenv-build-cache" -}}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -63,7 +67,7 @@ spec:
             - name: LLM_LISTEN_ADDR
               value: {{ printf ":%d" (.Values.agentenv.llmProxyPort | default 8081 | int) | quote }}
             - name: LLM_PROXY_PORT
-              value: {{ printf "%d" (.Values.agentenv.llmProxyPort | default 8081 | int) | quote }}
+              value: {{ printf "%d" (.Values.agentenv.gatewayPort | default 8081 | int) | quote }}
             - name: LLM_ALLOW_PRIVATE_UPSTREAM
               value: {{ ternary "true" "false" (.Values.agentenv.allowPrivateLLMUpstream | default false) | quote }}
             - name: PIVOT_CLUSTER
@@ -87,6 +91,22 @@ spec:
               value: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.agentenvBrowser) .Values.agentenv.browserImage | quote }}
             - name: GIT_IMAGE
               value: {{ .Values.agentenv.gitImage | quote }}
+            - name: PIPELINE_BUILDER_IMAGE
+              value: {{ .Values.agentenv.pipeline.builderImage | quote }}
+            - name: PIPELINE_SCRIPT_IMAGE
+              value: {{ .Values.agentenv.pipeline.scriptImage | quote }}
+            {{- if $pipelineCachePVC }}
+            - name: PIPELINE_CACHE_PVC
+              value: {{ $pipelineCachePVC | quote }}
+            {{- end }}
+            - name: PREVIEW_BASE_DOMAIN
+              value: {{ .Values.agentenv.preview.baseDomain | quote }}
+            - name: PREVIEW_INGRESS_CLASS
+              value: {{ default "nginx" .Values.agentenv.preview.ingressClass | quote }}
+            {{- if .Values.agentenv.preview.tlsSecret }}
+            - name: PREVIEW_TLS_SECRET
+              value: {{ .Values.agentenv.preview.tlsSecret | quote }}
+            {{- end }}
             - name: SOCAT_IMAGE
               value: {{ .Values.agentenv.socatImage | quote }}
             - name: DB_DRIVER

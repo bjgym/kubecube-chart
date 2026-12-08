@@ -76,6 +76,13 @@ overrides written against the older path keep working.
   {{- end -}}
 {{- end -}}
 
+{{/*
+Accepts both the chart's string feature values and Helm --set boolean values.
+*/}}
+{{- define "kubecube.valueEnabled" -}}
+{{- if or (eq (toString .) "true") (eq (toString .) "enabled") -}}true{{- else -}}false{{- end -}}
+{{- end -}}
+
 {{- define "kubecube.webhook.caBundle" -}}
 {{- if eq .Values.global.certs.mode "auto" }}
 caBundle: {{ print "{{ ca_crt }}" }}

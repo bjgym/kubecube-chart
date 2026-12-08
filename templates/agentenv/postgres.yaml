@@ -1,4 +1,4 @@
-{{- if and (eq .Values.global.componentsEnable.agentenv "true") (eq .Values.global.componentsEnable.kubecube "true") .Values.agentenv.db.bundledPostgresEnable }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") .Values.agentenv.db.bundledPostgresEnable }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
 apiVersion: v1
 kind: Service
