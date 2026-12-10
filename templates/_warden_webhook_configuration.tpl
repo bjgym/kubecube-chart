@@ -134,5 +134,60 @@ webhooks:
           - "*"
     sideEffects: None
     timeoutSeconds: 3
+  # A tenant's or a project's own namespace is the tree's middle node, not a
+  # space: a workload placed there is admitted under no ResourceQuota and counted
+  # in nobody's accounting. The kinds are the workloads a quota governs plus the
+  # controllers above them; everything else in those namespaces — LimitRanges,
+  # NetworkPolicies, the AlertmanagerConfig a project keeps, the RoleBindings
+  # warden spreads — is still allowed.
+  - admissionReviewVersions:
+      - v1
+    clientConfig:
+      {{- include "kubecube.webhook.caBundle" . | nindent 6 }}
+      service:
+        name: warden
+        namespace: {{ template "kubecube.namespace" . }}
+        port: 8443
+        path: /warden-validate-structural-workload
+    # Ignore rather than Fail: warden being unreachable must not stop a cluster
+    # from running the workloads it already has. The refusal is a policy on where
+    # a workload belongs, and the console is the path it is meant to shape.
+    failurePolicy: Ignore
+    name: vstructuralworkload.kb.io
+    rules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
+          - replicationcontrollers
+      - apiGroups:
+          - apps
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - deployments
+          - statefulsets
+          - daemonsets
+          - replicasets
+      - apiGroups:
+          - batch
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - jobs
+          - cronjobs
+    sideEffects: None
+    timeoutSeconds: 3
 ---
 {{- end -}}
