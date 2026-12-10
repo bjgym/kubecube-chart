@@ -186,7 +186,27 @@ kubecube:
     pivotCubeSvc: kubecube:7443 # todo: this value can be removed
     jwtSecret: "56F0D8DB90241C6E"
     retainMemberClusterResource: "true"
-    wardenRegisterModeEnable: "true"
+    # Whether the pivot installs its member-side resources into a cluster it is
+    # asked to onboard, or leaves that to the cluster.
+    #
+    # "false" is the pushed path: cube creates the CRDs, namespace, roles,
+    # kubeconfig Secret, bootstrap Job, warden Deployment and its webhook in the
+    # target cluster, using the administrator kubeconfig the console collected. It
+    # therefore needs the target cluster's cluster-admin credential, and it needs
+    # the warden-dependence image (`global.images.dependenceJob`) to be available
+    # to that cluster.
+    #
+    # "true" is the registered path: the member side is installed in the cluster
+    # instead, and its warden registers itself with the pivot using a credential
+    # that can only create a Cluster object. Nothing is pushed, no administrator
+    # kubeconfig is collected, and the pivot's credential is a ServiceAccount
+    # token it can revoke.
+    #
+    # The value also decides which onboarding path the console offers: it is
+    # published as `clusterOnboardMode` in kubecube-feature-config, and the API
+    # refuses a push while it is "true" rather than accepting one and installing
+    # nothing.
+    wardenRegisterModeEnable: "false"
 
   # kubecube/kubecube-auth-config.yaml
   authConfig:

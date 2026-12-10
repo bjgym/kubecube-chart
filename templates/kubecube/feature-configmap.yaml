@@ -14,5 +14,16 @@ data:
   # and its navigation entry are hidden even though the component is installed.
   mcp: {{ and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq .Values.global.componentsEnable.kubecube "true") | ternary "true" "false" | quote }}
   agentenv: {{ and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") | ternary "true" "false" | quote }}
+  # Which onboarding path this platform offers. It is the same switch that decides
+  # whether cube pushes its own resources into a cluster: with register mode on,
+  # the reconciler returns before its first write, so POST /clusters/add would
+  # create a Cluster object that never leaves `processing`. The console renders the
+  # dialog from this key rather than from a refusal, because the two paths ask for
+  # different things (an admin kubeconfig versus a command run in the cluster) and
+  # a form that collects the wrong one wastes the operator's work.
+  #
+  # clusterOnboardMode is `push` or `register`. It is not a component toggle, so it
+  # is written even though no component is named by it.
+  clusterOnboardMode: {{ ternary "register" "push" (eq .Values.kubecube.env.wardenRegisterModeEnable "true") | quote }}
 ---
 {{- end }}
