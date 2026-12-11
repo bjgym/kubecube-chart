@@ -97,6 +97,20 @@ location ^~ /api/v2/logseer/ {
 
 location ^~ /api/v1/cube/ {
     proxy_pass https://cube;
+    # The address the browser used, forwarded rather than replaced.
+    #
+    # Cube builds the console's own address from the request: the onboarding
+    # command's `curl` has to work from where the operator is standing, and a
+    # pivot answering on its in-cluster Service name is reachable from inside the
+    # platform's network and not from a laptop. Without these two headers every
+    # command says `https://cube`, which no operator's shell can resolve.
+    #
+    # $http_host carries the port, which is what makes the NodePort survive: the
+    # console is published on 30444, not 443, and a Host without the port would
+    # build a URL nothing listens on.
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
     {{- if .Values.frontend.tls.enabled }}
     # Cube's login and session renewal responses set the Authorization cookie
     # without the Secure attribute. Over HTTPS that cookie would be weaker than

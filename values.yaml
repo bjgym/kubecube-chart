@@ -63,6 +63,9 @@ global:
       ## @param certs.auto.expiry expiry of the certificate
       expiry: 43800h
       ## @param certs.auto.hosts hosts of the certificate
+      # The in-cluster names a component dials. The node's own address — which is
+      # what a member cluster dials the pivot at — is appended by the pre-install
+      # job from global.nodeIP, because this file is not templated.
       hosts: [
         "*.{{ .Release.Namespace }}.svc.cluster.local",
         "*.{{ .Release.Namespace }}.svc",

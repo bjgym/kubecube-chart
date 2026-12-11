@@ -108,6 +108,21 @@ rules:
   - apiGroups: [""]
     resources: [serviceaccounts]
     verbs: [create, delete, get, list, patch, update, watch]
+  # Minting the one-time onboarding credential.
+  #
+  # A token subresource is a separate grant from the ServiceAccount itself: a
+  # platform that can create an account still cannot mint a token for it, which
+  # is the API server refusing exactly this and nothing else. The onboarding
+  # command's registration credential is one of these, minted for the
+  # kubecube-onboard account and expiring on its own.
+  #
+  # It is granted for the whole namespace rather than by resourceName because a
+  # resourceName on a subresource restricts the parent object, and the platform
+  # creates the account it mints for — a rule naming an account that does not exist
+  # yet would be a rule that fails on first use.
+  - apiGroups: [""]
+    resources: [serviceaccounts/token]
+    verbs: [create]
   - apiGroups: [rbac.authorization.k8s.io]
     resources: [roles, rolebindings, clusterroles, clusterrolebindings]
     verbs: [create, delete, get, list, patch, update, watch]

@@ -248,4 +248,59 @@ subjects:
   - kind: ServiceAccount
     name: warden-agent
     namespace: {{ template "kubecube.namespace" . }}
+---
+# The identity a one-command onboarding uses to register a cluster.
+#
+# The console prints a command whose token is bound to one cluster name and good
+# for one use; that command's downloads carry a credential the member's warden
+# reports in with. This is that identity, and the rule below is deliberately the
+# whole of what it may do: create a Cluster object. Not read one, not patch one,
+# not touch the status — a command that leaks yields exactly "add this cluster
+# under the name it was minted for" and nothing else.
+#
+# It is separate from warden-role below, which is the identity a warden keeps
+# after it is installed and which watches the platform's objects to mirror them
+# locally. Those are different lifetimes and different jobs: a member that has
+# not registered yet needs none of what a running warden needs, and a credential
+# that only adds a cluster should not be able to read tenants.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubecube-onboard
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/component: onboarding
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubecube-onboard
+  labels:
+    kubecube.io/component: onboarding
+rules:
+  # The registration itself. The warden treats AlreadyExists as success and never
+  # writes the status, so create alone is enough for a first registration and
+  # enough for a re-run.
+  - apiGroups: [cluster.kubecube.io]
+    resources: [clusters]
+    verbs: [create]
+  # Discovery: a client asks for the server version and builds a REST mapper
+  # before it does anything else.
+  - nonResourceURLs: [/api, /api/*, /apis, /apis/*, /version, /version/]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubecube-onboard
+  labels:
+    kubecube.io/component: onboarding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubecube-onboard
+subjects:
+  - kind: ServiceAccount
+    name: kubecube-onboard
+    namespace: {{ template "kubecube.namespace" . }}
 {{- end }}
