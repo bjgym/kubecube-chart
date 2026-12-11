@@ -28,6 +28,12 @@
   images) behind `global.componentsEnable.agentenv`, including feature-config
   flag gating, nginx WebSocket/SSE reverse proxy locations (`/api/v1/agentenv/`
   and `/mcp`), and optional bundled PostgreSQL storage
+- default `agentenv.preview.baseDomain` to `mesh.com`; operators must
+  wildcard-resolve `mesh.com` to the reachable ingress endpoint
+- add an optional standalone CoreDNS under `agentenv.preview.dns` that
+  answers `*.<baseDomain>` with `ingressIP` and publishes DNS on `hostPort`
+  of its node, so a client needs only a per-domain resolver entry pointing at
+  `dnsIP`
 - grant the platform the Cilium CRDs — network policies, cluster-wide network
   policies, endpoints, identities and nodes — beside the calico ones it already
   held. Cilium is the CNI the installer now installs by default, and a member

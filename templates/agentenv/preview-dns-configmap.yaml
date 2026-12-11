@@ -1,0 +1,32 @@
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentenv-preview-dns
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/app: agentenv-preview-dns
+data:
+  Corefile: |
+    .:53 {
+        errors
+        # Listen on all interfaces so kubelet probes can reach these endpoints.
+        health 0.0.0.0:8183
+        ready 0.0.0.0:8181
+        file /etc/coredns/preview.zone {{ .Values.agentenv.preview.baseDomain }}
+        forward . /etc/resolv.conf
+        cache 30
+    }
+  preview.zone: |
+    $ORIGIN {{ .Values.agentenv.preview.baseDomain }}.
+    $TTL 60
+    @   IN SOA ns.{{ .Values.agentenv.preview.baseDomain }}. hostmaster.{{ .Values.agentenv.preview.baseDomain }}. (
+          2026120901 ; serial
+          60         ; refresh
+          15         ; retry
+          3600       ; expire
+          60         ; minimum
+    )
+    @   IN NS  ns.{{ .Values.agentenv.preview.baseDomain }}.
+    *.{{ .Values.agentenv.preview.baseDomain }}. IN A {{ required "agentenv.preview.dns.ingressIP is required when preview DNS is enabled" .Values.agentenv.preview.dns.ingressIP }}
+{{- end }}

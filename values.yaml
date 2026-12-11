@@ -536,12 +536,32 @@ agentenv:
   # ClusterIP Service port advertised to Runtime Pods for both the LLM proxy and Pod MCP
   # gateway. It targets llmProxyPort; keep both at 8081 unless a custom Service port is needed.
   gatewayPort: 8081
-  # Phase 2 declarative preview ingress defaults. Empty baseDomain disables preview ingress;
-  # ingressClass and tlsSecret are optional overrides for the preview wildcard Ingress.
+  # Preview environments use <environment-id>.<cluster-name>.mesh.com by default.
+  # The mesh.com wildcard zone must resolve to the reachable ingress endpoint.
   preview:
-    baseDomain: ""
+    baseDomain: "mesh.com"
     ingressClass: ""
     tlsSecret: ""
+    # Standalone CoreDNS that answers for baseDomain. Clients point only that
+    # domain at it (macOS: /etc/resolver/<baseDomain> with "nameserver <dnsIP>").
+    dns:
+      enabled: true
+      # Full third-party reference used verbatim, like agentenv.gitImage.
+      image: "docker.io/coredns/coredns:v1.11.1"
+      # Node address clients send DNS queries to. Must be an IP of the node the
+      # pod lands on; pin that node with nodeSelector when the cluster has several.
+      dnsIP: "172.16.233.142"
+      # Address the wildcard record resolves to: the ingress entry users reach.
+      ingressIP: "172.16.233.142"
+      # The pod publishes this port on its node, so one replica may run per node.
+      hostPort: 53
+      resources: { }
+      nodeSelector: { }
+      tolerations:
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
   # Native application pipeline defaults. The cache PVC is created in the agentenv namespace
   # and mounted by build Jobs when enabled; set existingClaim to reuse an existing claim.
   pipeline:

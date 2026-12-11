@@ -1,0 +1,24 @@
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentenv-preview-dns
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/app: agentenv-preview-dns
+spec:
+  # Clients are told one nameserver address, so the Service must have a stable
+  # IP. LoadBalancer keeps that address when the Pod is rescheduled.
+  type: LoadBalancer
+  selector:
+    kubecube.io/app: agentenv-preview-dns
+  ports:
+    - name: dns-udp
+      port: 53
+      targetPort: dns-udp
+      protocol: UDP
+    - name: dns-tcp
+      port: 53
+      targetPort: dns-tcp
+      protocol: TCP
+{{- end }}

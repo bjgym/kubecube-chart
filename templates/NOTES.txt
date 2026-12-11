@@ -11,3 +11,14 @@ Please use 'admin/admin123' to access
      http://{{ .Values.global.nodeIP }}:30080
 
 You should change password after login.
+
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
+Preview environment domains resolve through the bundled CoreDNS.
+On macOS, add this file once per client (no other software is needed):
+
+  /etc/resolver/{{ .Values.agentenv.preview.baseDomain }}
+
+  nameserver {{ .Values.agentenv.preview.dns.dnsIP }}
+
+Then open any environment under *.{{ .Values.agentenv.preview.baseDomain }} directly.
+{{- end }}

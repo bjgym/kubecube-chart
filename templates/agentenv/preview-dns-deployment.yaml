@@ -1,0 +1,81 @@
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentenv-preview-dns
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    kubecube.io/app: agentenv-preview-dns
+spec:
+  # hostPort allows one pod per node on port 53, and clients are told one node
+  # address, so the deployment stays at a single replica.
+  replicas: 1
+  selector:
+    matchLabels:
+      kubecube.io/app: agentenv-preview-dns
+  template:
+    metadata:
+      labels:
+        kubecube.io/app: agentenv-preview-dns
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.agentenv.preview.dns.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agentenv.preview.dns.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: coredns
+          image: {{ .Values.agentenv.preview.dns.image | quote }}
+          imagePullPolicy: IfNotPresent
+          args: ["-conf", "/etc/coredns/Corefile"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              # Binding the privileged DNS port is the only capability needed;
+              # the cluster's own CoreDNS runs the same way.
+              add: ["NET_BIND_SERVICE"]
+              drop: ["ALL"]
+          resources:
+          {{- toYaml .Values.agentenv.preview.dns.resources | nindent 12 }}
+          ports:
+            - name: dns-udp
+              containerPort: 53
+              hostPort: {{ .Values.agentenv.preview.dns.hostPort | int }}
+              protocol: UDP
+            - name: dns-tcp
+              containerPort: 53
+              hostPort: {{ .Values.agentenv.preview.dns.hostPort | int }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8183
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8181
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: config
+              mountPath: /etc/coredns
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: agentenv-preview-dns
+{{- end }}
