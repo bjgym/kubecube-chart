@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.warden "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.warden) "true" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -48,7 +48,7 @@ spec:
             - -leader-elect={{ .Values.warden.containers.warden.args.leaderElect }}
             - -in-member-cluster={{ .Values.warden.containers.warden.args.inMemberCluster }}
             - -is-cluster-writable={{ .Values.warden.containers.warden.args.isClusterWritable }}
-            {{ if eq .Values.global.componentsEnable.kubecube "true" }}
+            {{ if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
             - -pivot-cube-host=kubecube:7443
             {{ else }}
             - -pivot-cube-host={{ .Values.global.nodeIP }}:30443

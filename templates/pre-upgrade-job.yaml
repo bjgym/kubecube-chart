@@ -16,7 +16,7 @@
 # `crds/` is installed once; a cluster that predates the agent CRDs gets them from
 # the pre-install job on its next fresh install. A future schema change needs its
 # own migration, which this hook is deliberately not.
-{{- if eq .Values.global.componentsEnable.kubecube "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -29,7 +29,7 @@ metadata:
 data:
   warden-webhook-configuration.yaml: |-
     {{- include "warden.webhook.configuration" . | nindent 4 }}
-  {{- if eq .Values.global.componentsEnable.kubecube "true" }}
+  {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
   kubecube-webhook-configuration.yaml: |-
     {{- include "kubecube.webhook.configuration" . | nindent 4 }}
   {{- end }}

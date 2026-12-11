@@ -1,4 +1,4 @@
-{{- if and (eq .Values.global.componentsEnable.mcp "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") }}
 {{- $namespace := include "kubecube.namespace" . }}
 {{- $secretName := required "mcp.tokenSecret.secretName must name the MCP session-token Secret" .Values.mcp.tokenSecret.secretName }}
 {{- $secretKey := required "mcp.tokenSecret.key must name the token key inside that Secret" .Values.mcp.tokenSecret.key }}

@@ -7,7 +7,7 @@ metadata:
 data:
   {{- print "warden-configuration.yaml: " | nindent 2 }} |-
     {{- include "warden.webhook.configuration" . | nindent 4 }}
-{{- if eq .Values.global.componentsEnable.kubecube "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
   {{- print "kubecube-webhook-configuration.yaml: " | nindent 2 }} |-
     {{- include "kubecube.webhook.configuration" . | nindent 4 }}
 {{- end }}

@@ -21,7 +21,7 @@ spec:
             externalLabels:
               cluster: {{ "{{.cluster}}" | quote }}
             remoteWrite:
-            {{- if eq .Values.global.componentsEnable.kubecube "true" }}
+            {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
             - url: http://kubecube-thanos-receive:19291/api/v1/receive
             {{- else }}
             - url: http://{{ .Values.global.nodeIP }}:31291/api/v1/receive
@@ -41,7 +41,7 @@ spec:
     - env: |
         clustername: {{ "{{.cluster}}" | quote }}
         elasticsearch:
-        {{- if eq .Values.global.componentsEnable.kubecube "true" }}
+        {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
           address: elasticsearch-master.elasticsearch.svc:9200
         {{- else }}
           address: {{ .Values.global.nodeIP }}:32200

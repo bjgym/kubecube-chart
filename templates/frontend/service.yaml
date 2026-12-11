@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.frontend "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.frontend) "true" }}
 {{- if and .Values.frontend.tls.enabled (eq (int .Values.frontend.tls.httpsNodePort) 30443) }}
 {{- fail "frontend.tls.httpsNodePort must not be 30443: kubecube-nodeport already publishes its HTTPS port there" }}
 {{- end }}

@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.kubecube "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

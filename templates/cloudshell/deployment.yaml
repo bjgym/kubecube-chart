@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.cloudshell "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.cloudshell) "true" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,7 +41,7 @@ spec:
           env:
             - name: KUBECUBE_NAMESPACE
               value: {{ template "kubecube.namespace" . }}
-            {{- if eq .Values.global.componentsEnable.kubecube "true" }}
+            {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
             # the pivot's own shell reaches cube through its Service
             - name: PIVOT_CUBE_URL
               value: "https://kubecube:7443"

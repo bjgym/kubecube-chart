@@ -1,4 +1,4 @@
-{{- if and (eq .Values.global.componentsEnable.mcp "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") }}
 # The MCP endpoint is reached only through the console's nginx, which terminates
 # the browser TLS and proxies `/mcp`; the component has no other ingress. Egress
 # is limited to cube's HTTPS port and to DNS, so a compromised MCP pod cannot

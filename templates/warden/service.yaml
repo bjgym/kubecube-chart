@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.warden "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.warden) "true" }}
 apiVersion: v1
 kind: Service
 metadata:

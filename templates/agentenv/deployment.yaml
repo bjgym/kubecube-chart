@@ -1,4 +1,4 @@
-{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
 {{- $pipelineCachePVC := .Values.agentenv.pipeline.cache.existingClaim -}}
 {{- if and (not $pipelineCachePVC) .Values.agentenv.pipeline.cache.enabled -}}

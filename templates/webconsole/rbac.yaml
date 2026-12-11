@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.webconsole "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.webconsole) "true" }}
 # The pivot CloudShell is served by a pod in this namespace. The webconsole
 # reaches it with its own ServiceAccount, so that account needs exec on the
 # CloudShell pod; user-facing container exec goes through the user's own

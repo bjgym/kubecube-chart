@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.kubecube "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
 apiVersion: user.kubecube.io/v1
 kind: User
 metadata:

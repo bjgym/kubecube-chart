@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.warden "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.warden) "true" }}
 # The two credentials the platform keeps for clusters it does not run in.
 #
 # Both used to be a cluster's admin kubeconfig, handed over at install time and

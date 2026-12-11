@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.webconsole "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.webconsole) "true" }}
 apiVersion: v1
 kind: Service
 metadata:

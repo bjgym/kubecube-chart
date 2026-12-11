@@ -1,4 +1,22 @@
 {{- if eq .Values.global.certs.mode "auto" }}
+{{- /*
+The addresses the serving certificate has to name.
+
+The in-cluster names are what the console's own nginx and the platform's
+components dial. The node's own address is what a MEMBER cluster dials the pivot
+at — `<nodeIP>:30443` — and it was missing, so every member's TLS check failed
+with "certificate is valid for 127.0.0.1, not <nodeIP>". That failure lands after
+the member has been built, which reads as a broken member rather than as a
+certificate that never named the address it is reached at.
+
+`global.nodeIP` defaults to the placeholder `x.x.x.x`; a certificate naming that
+placeholder would be a certificate for an address that does not exist, so it is
+only added once an operator has set it.
+*/}}
+{{- $hosts := .Values.global.certs.auto.hosts }}
+{{- if and .Values.global.nodeIP (ne .Values.global.nodeIP "x.x.x.x") }}
+{{- $hosts = append $hosts .Values.global.nodeIP }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -33,7 +51,7 @@ data:
     data:
       {{- print "warden-webhook-configuration.yaml: " | nindent 6 }} |-
         {{- include "warden.webhook.configuration" . | nindent 8 }}
-    {{- if eq .Values.global.componentsEnable.kubecube "true" }}
+    {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
       {{- print "kubecube-webhook-configuration.yaml: " | nindent 6 }} |-
         {{- include "kubecube.webhook.configuration" . | nindent 8 }}
     {{- end }}
@@ -78,7 +96,7 @@ spec:
               cp -r -L /opt/mount/* /opt/configs/
               openssl req -x509 -sha256 -new -nodes -days 365 -newkey rsa:2048 -keyout "/opt/certs/server-ca.key" -out "/opt/certs/server-ca.crt" -subj "/C=xx/ST=x/L=x/O=x/OU=x/CN=ca/emailAddress=x/"
               echo '{"signing":{"default":{"expiry":{{ printf `"%s"` .Values.global.certs.auto.expiry }},"usages":["signing","key encipherment","client auth","server auth"]}}}' > "/opt/certs/server-ca-config.json"
-              echo '{"CN":"system:admin","hosts":{{ tpl (toJson .Values.global.certs.auto.hosts) . }},"names":[{"O":"system:masters"}],"key":{"algo":"rsa","size":2048}}' | cfssl gencert -ca=/opt/certs/server-ca.crt -ca-key=/opt/certs/server-ca.key -config=/opt/certs/server-ca-config.json - | cfssljson -bare /opt/certs/kubecube
+              echo '{"CN":"system:admin","hosts":{{ tpl (toJson $hosts) . }},"names":[{"O":"system:masters"}],"key":{"algo":"rsa","size":2048}}' | cfssl gencert -ca=/opt/certs/server-ca.crt -ca-key=/opt/certs/server-ca.key -config=/opt/certs/server-ca-config.json - | cfssljson -bare /opt/certs/kubecube
               echo '{"signing":{"default":{"expiry":{{ printf `"%s"` .Values.global.certs.auto.expiry }},"usages":["signing","key encipherment","client auth","server auth"]}}}' > "/opt/certs/front-proxy-ca-config.json"
               kubecube_ca=$(base64 /opt/certs/server-ca.crt | tr -d '\r\n')
               kubecube_ca_key=$(base64 /opt/certs/server-ca.key | tr -d '\r\n')

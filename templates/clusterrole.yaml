@@ -1,4 +1,4 @@
-{{- if or (eq .Values.global.componentsEnable.kubecube "true") (eq .Values.global.componentsEnable.warden "true") }}
+{{- if or (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.warden) "true") }}
 # The platform's own identity.
 #
 # It used to be apiGroups: ['*'], resources: ['*'], verbs: ['*'] plus every

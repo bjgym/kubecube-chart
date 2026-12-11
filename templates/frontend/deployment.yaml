@@ -1,4 +1,4 @@
-{{- if eq .Values.global.componentsEnable.frontend "true" }}
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.frontend) "true" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

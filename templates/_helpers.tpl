@@ -134,7 +134,7 @@ name, and cube's auto-generated certificate is issued for
 {{- define "kubecube.agentenvAuditURL" -}}
 {{- if .Values.agentenv.auditURL -}}
 {{- .Values.agentenv.auditURL -}}
-{{- else if eq .Values.global.componentsEnable.audit "true" -}}
+{{- else if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.audit) "true" -}}
 {{- printf "http://audit.%s.svc.cluster.local:8888" (include "kubecube.namespace" .) -}}
 {{- end -}}
 {{- end -}}
