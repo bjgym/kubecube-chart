@@ -195,6 +195,21 @@
 
 ## Fix
 
+- the `pre-upgrade` hook now applies the CRDs the chart bundles in `crds/`.
+  Helm installs that directory once and never again, so a cluster that upgraded
+  from an earlier chart never received a type a later chart added - and the
+  upgrade reported success while the objects using it never appeared. The hook
+  applies the same snapshot the first install used, read from the file at
+  render time, and its ClusterRole gained `customresourcedefinitions` with
+  `create` because on a cluster that never had the type there is nothing to
+  patch. `hack/check-upgrade-applies-crds.sh` keeps the two in step.
+- every `global.componentsEnable.<name>` comparison in the templates goes
+  through `kubecube.valueEnabled`. Comparing the value to the string `"true"`
+  directly failed the render outright for `--set ...=true` (a boolean) and
+  silently ignored `--set-string ...=enabled` in half the templates, which
+  turned the console's page on while the Deployment and the nginx route stayed
+  absent. `hack/check-switch-spellings.sh` renders each switch six ways and
+  fails when they disagree.
 - resolve the bundled agentenv postgres from the full reference
   `agentenv.db.image` verbatim, like `gitImage` and `socatImage`, instead of
   composing it with `global.hub`: the composed fallback pointed at

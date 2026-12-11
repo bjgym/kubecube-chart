@@ -242,9 +242,21 @@ registered. The chart ships a `pre-upgrade` hook that applies them:
   only re-applies the documents. If your CA changes at the same time, update
   `global.certs.custom.caCrt` and run the upgrade; the hook writes the new bundle.
 
-The app CRDs are not migrated by this hook. The schema is frozen for this
-release, and `crds/` is installed on the first install only; a cluster that
-predates the agent CRDs gets them on a fresh install.
+The hook also applies the CRDs the chart bundles in `crds/`. Helm installs that
+directory once and never again, so without this a cluster that upgraded from an
+earlier chart would never receive a type a later chart added - and the upgrade
+would report success while the objects that use it never appeared. The hook
+applies the same snapshot the first install used, read from the file at render
+time rather than from a second copy.
+
+What it does **not** do is migrate a schema. Applying an unchanged definition is
+a no-op; a definition whose fields changed is a migration, and that belongs to a
+release that says so rather than to this hook.
+
+`hack/check-upgrade-applies-crds.sh` is what keeps the two in step: it renders
+the chart with `--is-upgrade` and fails if a bundled CRD is not carried by the
+hook, if the hook's identity cannot create or update one, or if the hook carries
+a type the chart does not bundle.
 
 Member clusters run their own `warden` release. Its webhook configuration is
 updated by that release's own `pre-upgrade` hook, so a pivot upgrade does not
