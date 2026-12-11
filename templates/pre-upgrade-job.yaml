@@ -12,10 +12,18 @@
 # it with the base64 of the CA in that Secret. In `custom` mode the bundle is
 # already a real value and the replacement finds nothing to do.
 #
-# The app CRDs are not touched here. The release's schema is frozen (plan M0) and
-# `crds/` is installed once; a cluster that predates the agent CRDs gets them from
-# the pre-install job on its next fresh install. A future schema change needs its
-# own migration, which this hook is deliberately not.
+# The CRDs ARE applied here. Helm installs `crds/` once, at install time, and
+# never again: a cluster that installed an earlier chart and upgrades does not
+# get a type a later chart added, and `helm upgrade` reports success while the
+# objects that would use it never appear. The snapshot in `crds/` is what a
+# fresh install gets, so the hook applies exactly that file - the same bytes in
+# both paths, rather than a second copy that can drift from it.
+#
+# Applying the whole file rather than only the newest types is deliberate. A
+# server-side apply of an unchanged schema is a no-op, and deciding "which types
+# are new" needs a record of what was installed, which the chart does not have
+# and must not invent. A CRD whose schema changed between versions is a
+# migration, and it belongs to a release that says so - not to this hook.
 {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
 apiVersion: v1
 kind: ConfigMap
@@ -33,6 +41,12 @@ data:
   kubecube-webhook-configuration.yaml: |-
     {{- include "kubecube.webhook.configuration" . | nindent 4 }}
   {{- end }}
+  # The same snapshot `helm install` applies from `crds/`, so a cluster upgraded
+  # from an earlier chart ends up with the types this chart's own manifests and
+  # controllers expect. Read at render time from the file, not from a second
+  # copy: a copy is what drifts.
+  crds.yaml: |-
+    {{- .Files.Get "crds/crds.yaml" | nindent 4 }}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -53,12 +67,20 @@ metadata:
     "helm.sh/hook-weight": "1"
     "helm.sh/hook-delete-policy": before-hook-creation
 rules:
-  # The hook exists to write two configurations and nothing else: a webhook
-  # configuration is a cluster-wide object, and this is the whole of the surface
-  # the upgrade needs to touch.
+  # The hook writes two kinds of cluster-wide object and nothing else: the
+  # webhook configurations it refreshes, and the custom resource definitions a
+  # later chart added after the cluster's own install.
+  #
+  # `create` is here because a cluster upgrading from a chart that never shipped
+  # a type has nothing to patch: server-side apply on a missing object is a
+  # create, and a role without it fails on exactly the clusters the hook exists
+  # for.
   - apiGroups: [admissionregistration.k8s.io]
     resources: [validatingwebhookconfigurations]
     verbs: [get, patch, update]
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, create, patch, update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
