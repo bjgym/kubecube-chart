@@ -2,6 +2,23 @@
 
 KubeCube-Chart is a helm chart for KubeCube. This version is totally matching KubeCube version. The `appVersion` of Chart.yaml will pin to specifield KubeCube version.
 
+## Architecture
+
+![architecture](./docs/architecture.png)
+
+The chart installs the platform's own components and their relations as drawn above. Every component is behind a `global.componentsEnable.*` key, so what a given install contains is a values decision, not a chart revision:
+
+| Key | Default | What it adds |
+|---|---|---|
+| `kubecube` | `"true"` | The pivot control plane: `cube` (apiserver, controller-manager, webhooks) and the CRDs under `app.kubecube.io` |
+| `warden` | `"true"` | The per-cluster authentication agent; on a member cluster it is the only component installed |
+| `frontend` | `"true"` | The console image and the nginx proxy that fronts `cube` and the agent endpoints |
+| `mcp` | `"false"` | The agent MCP Deployment, Service and NetworkPolicy, plus the nginx `/mcp` route |
+| `netmgmt` | `"false"` | The network management component, a pivot-side singleton that talks to `cube` |
+| `agentenv` | `"false"` | The agent runtime and E2E environment component, also a pivot-side singleton |
+
+Two of the components have their own boundaries beyond this overview. Network management serves a read-only business view and a separately gated cluster-scope write path; the agent runtime turns an application blueprint into a running environment with its own middleware, build and model-proxy chain. Both ship their own topic diagram in their repository documentation. Neither is installed unless its `componentsEnable` key is `"true"`.
+
 ## Prerequisites
 
 - Kubernetes 1.16+
