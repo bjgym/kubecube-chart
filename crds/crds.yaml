@@ -61,90 +61,268 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.4.1
-  labels:
-    kubecube.io/crds: "true"
   creationTimestamp: null
   name: clusters.cluster.kubecube.io
 spec:
   group: cluster.kubecube.io
   names:
     categories:
-      - cluster
+    - cluster
     kind: Cluster
     listKind: ClusterList
     plural: clusters
     singular: cluster
   scope: Cluster
   versions:
-    - additionalPrinterColumns:
-        - jsonPath: .status.state
-          name: State
-          type: string
-      name: v1
-      schema:
-        openAPIV3Schema:
-          description: Cluster is the Schema for the clusters API
-          properties:
-            apiVersion:
-              description: 'APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources'
-              type: string
-            kind:
-              description: 'Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds'
-              type: string
-            metadata:
-              type: object
-            spec:
-              description: ClusterSpec defines the desired state of Cluster
-              properties:
-                description:
-                  description: describe cluster
+  - additionalPrinterColumns:
+    - jsonPath: .status.state
+      name: State
+      type: string
+    name: v1
+    schema:
+      openAPIV3Schema:
+        description: Cluster is the Schema for the clusters API
+        properties:
+          apiVersion:
+            description: 'APIVersion defines the versioned schema of this representation
+              of an object. Servers should convert recognized schemas to the latest
+              internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources'
+            type: string
+          kind:
+            description: 'Kind is a string value representing the REST resource this
+              object represents. Servers may infer this from the endpoint the client
+              submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds'
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: ClusterSpec defines the desired state of Cluster
+            properties:
+              accessScope:
+                description: 'AccessScope decides what this membership owns. "cluster"
+                  (the empty value''s meaning, and today''s only behavior) owns the
+                  whole cluster and its credential must be able to write cluster-scoped
+                  objects. "namespace" owns exactly one namespace of a cluster the
+                  platform does not manage: the credential may hold no cluster-scoped
+                  verbs at all, and every cluster-level operation is refused by design,
+                  not by failure.'
+                type: string
+              description:
+                description: describe cluster
+                type: string
+              harborAddr:
+                description: harbor address for cluster
+                type: string
+              ingressDomainSuffix:
+                description: let ingress gets a domain suffix
+                type: string
+              isMemberCluster:
+                description: cluster is member or not
+                type: boolean
+              isWritable:
+                description: Is this cluster writable and if true then some resources
+                  such as workloads can be deployed on this cluster
+                type: boolean
+              kubeconfig:
+                description: KubeConfig contains cluster raw kubeConfig
+                format: byte
+                type: string
+              kubernetesAPIEndpoint:
+                description: 'Kubernetes API Server endpoint. Example: https://10.10.0.1:6443'
+                type: string
+              managedNamespace:
+                description: ManagedNamespace is the one namespace this member owns
+                  when AccessScope is "namespace". It must exist on the member cluster
+                  and the credential must hold full rights inside it; both are verified
+                  before the record is accepted. Empty for every cluster-grain member.
+                type: string
+              networkType:
+                description: CNI the cluster used
+                type: string
+            required:
+            - isWritable
+            type: object
+          status:
+            description: ClusterStatus defines the observed state of Cluster
+            properties:
+              anchor:
+                description: 'Anchor is the identity triple this membership is pinned
+                  to, read with the member''s own credential so it is always observable.
+                  It is what makes one (cluster, namespace) pair distinct from every
+                  other: the same namespace name on another cluster, or the same name
+                  recreated in place, carries a different anchor. Namespace-grain
+                  members verify it on every heartbeat; cluster-grain members do not
+                  use it.'
+                properties:
+                  namespaceUID:
+                    description: NamespaceUID is the metadata.uid of the managed namespace.
+                      A namespace deleted and recreated changes its uid while keeping
+                      its name, so a heartbeat that reads a different uid than this
+                      one reports drift instead of silently operating against a different
+                      namespace.
+                    type: string
+                  serverURL:
+                    description: ServerURL is the apiserver address the member's kubeconfig
+                      names.
+                    type: string
+                  serviceAccountUID:
+                    description: ServiceAccountUID is the uid of the identity the
+                      credential names, from the token's `kubernetes.io` claim. A
+                      rotated credential keeps this stable; a credential minted for
+                      another account changes it.
+                    type: string
+                required:
+                - namespaceUID
+                - serverURL
+                - serviceAccountUID
+                type: object
+              capabilityNotes:
+                description: 'CapabilityNotes records facts about the profile that
+                  a reader needs in order to trust it correctly. They are findings,
+                  not errors: a cluster whose minor sits outside the platform''s tested
+                  window is onboarded all the same, and the note says so — `windowOutOfRange`
+                  — instead of the record staying silent about what was and was not
+                  verified. Keep it append-only at the collection sites that write
+                  it.'
+                items:
                   type: string
-                harborAddr:
-                  description: harbor address for cluster
-                  type: string
-                ingressDomainSuffix:
-                  description: let ingress gets a domain suffix
-                  type: string
-                isMemberCluster:
-                  description: cluster is member or not
-                  type: boolean
-                isWritable:
-                  description: Is this cluster writable and if true then some resources
-                    such as workloads can be deployed on this cluster
-                  type: boolean
-                kubeconfig:
-                  description: KubeConfig contains cluster raw kubeConfig
-                  format: byte
-                  type: string
-                kubernetesAPIEndpoint:
-                  description: 'Kubernetes API Server endpoint. Example: https://10.10.0.1:6443'
-                  type: string
-                networkType:
-                  description: CNI the cluster used
-                  type: string
-              type: object
-            status:
-              description: ClusterStatus defines the observed state of Cluster
-              properties:
-                lastHeartbeat:
-                  format: date-time
-                  type: string
-                reason:
-                  type: string
-                state:
-                  type: string
-              type: object
-          type: object
-      served: true
-      storage: true
-      subresources:
-        status: { }
+                type: array
+              capabilityProfile:
+                description: "CapabilityProfile is what this cluster's own discovery
+                  answered when it was last asked: the server version and the API
+                  surface it serves. It is what version decisions about this cluster
+                  resolve against, and every consumer must treat it as a snapshot
+                  with a timestamp rather than a promise — the profile of a cluster
+                  that was upgraded since CollectedAt is stale, and the staleness
+                  is visible. \n It is deliberately on the status: a profile describes
+                  what the cluster answers, which is observed state, and both cube
+                  and the console read it without owning it. The warden refreshes
+                  it with its heartbeats, so a profile goes stale exactly when the
+                  heartbeats stop."
+                properties:
+                  apis:
+                    description: APIs is one entry per group the cluster serves, in
+                      discovery's own grouping. A group the cluster has removed does
+                      not appear, which is the fact the resolver acts on.
+                    items:
+                      description: APIGroupProfile is one group's served surface,
+                        exactly as discovery reported it at collection time.
+                      properties:
+                        name:
+                          description: Name is the group's name, e.g. "batch"; the
+                            core legacy group is "".
+                          type: string
+                        preferredVersion:
+                          description: PreferredVersion is the version the group itself
+                            declares preferred, which is what Kubernetes answers when
+                            a client asks for the group without naming a version.
+                          type: string
+                        versions:
+                          description: Versions is every version the group serves.
+                            The order is discovery's; consumers must not read meaning
+                            into it.
+                          items:
+                            description: APIResourceProfile is one version's resource
+                              surface within its group.
+                            properties:
+                              resources:
+                                description: Resources is one entry per resource this
+                                  version serves, as `plural` plus the Kind it maps
+                                  to and the verbs it allows. The Kind is what the
+                                  resolver matches on; the verbs are what a caller
+                                  can do.
+                                items:
+                                  description: APIResourceInfo is one resource as
+                                    discovery reported it.
+                                  properties:
+                                    kind:
+                                      description: Kind is the object kind this resource
+                                        carries, e.g. "CronJob".
+                                      type: string
+                                    name:
+                                      description: Name is the resource's plural,
+                                        e.g. "cronjobs".
+                                      type: string
+                                    verbs:
+                                      description: Verbs are the operations the server
+                                        allows on this resource.
+                                      items:
+                                        type: string
+                                      type: array
+                                  required:
+                                  - kind
+                                  - name
+                                  type: object
+                                type: array
+                              version:
+                                description: Version the resources belong to, e.g.
+                                  "v1" or "v1beta1".
+                                type: string
+                            required:
+                            - version
+                            type: object
+                          type: array
+                      required:
+                      - name
+                      - versions
+                      type: object
+                    type: array
+                  collectedAt:
+                    description: CollectedAt is when this snapshot was taken. An empty
+                      value means the profile was never collected, which the resolver
+                      treats as "no profile".
+                    format: date-time
+                    type: string
+                  serverVersion:
+                    description: ServerVersion is the cluster's version.Info as discovery
+                      reports it, e.g. major "1", minor "17", gitVersion "v1.17.17".
+                    properties:
+                      gitVersion:
+                        type: string
+                      major:
+                        type: string
+                      minor:
+                        type: string
+                    type: object
+                  source:
+                    description: 'Source records how the snapshot was taken: "discovery"
+                      when the cluster answered a live discovery call, "cached" when
+                      the answer came from the client''s discovery cache because a
+                      live call could not be made. A profile whose source is "cached"
+                      is one upgrade window away from stale.'
+                    type: string
+                type: object
+              lastHeartbeat:
+                format: date-time
+                type: string
+              reason:
+                type: string
+              state:
+                type: string
+              verifiedLevel:
+                description: 'VerifiedLevel records how far capability verification
+                  has gone for a namespace-grain member. "recorded" means the membership
+                  exists and the console may list it; "observed" means handshake,
+                  discovery and namespace-scoped reads through the stored credential
+                  have been verified; "operational" means the namespace-scoped agent
+                  is deployed and reporting. A member that stops below "operational"
+                  is working and restricted, not failed: restriction is expressed
+                  as an unlit layer, never as an error state. Empty for cluster-grain
+                  members, whose capability verification is the state machine above.'
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
 status:
   acceptedNames:
     kind: ""
     plural: ""
-  conditions: [ ]
-  storedVersions: [ ]
+  conditions: []
+  storedVersions: []
+
 ---
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
