@@ -14,6 +14,12 @@ data:
   # and its navigation entry are hidden even though the component is installed.
   mcp: {{ and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") | ternary "true" "false" | quote }}
   agentenv: {{ and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") | ternary "true" "false" | quote }}
+  # The audit component has been a chart Deployment since 2023; it is no longer
+  # declared in the common hotplug, so its feature flag has to come from its own
+  # component switch. The audit service still decides whether it can send (an
+  # Elasticsearch or webhook must answer); this key only lets the console offer
+  # the page when that backend reports itself enabled.
+  audit: {{ and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.audit) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") | ternary "true" "false" | quote }}
   # Which onboarding path this platform offers. It is the same switch that decides
   # whether cube pushes its own resources into a cluster: with register mode on,
   # the reconciler returns before its first write, so POST /clusters/add would
