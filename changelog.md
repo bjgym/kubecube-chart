@@ -111,6 +111,11 @@
   with `subPath` and would otherwise never reach a running pod
 
 ## BugFix
+- let the platform administrator declare group members. `aggregate-to-platform-admin`
+  now carries `resourcegroups/members`, and `resourcegroups.scope` is grantable
+  at the platform level, so the account that creates a group can perform the
+  human act that moves it from `Pending` to `Ready`. Reviewing a permission
+  request (`agentpermissions.review`) stays at the tenant and project levels
 - keep nginx redirects relative (`absolute_redirect off`) in the console server blocks. The
   console is published on NodePorts other than 80/443 (HTTP 30080, HTTPS 30444), and nginx's
   default absolute redirect drops the port: `GET /` answered `302 Location:

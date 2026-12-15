@@ -1325,12 +1325,26 @@ rules:
       - patch
       - update
   # The agent MCP objects (agent-mcp plan D6). Platform administration creates
-  # and manages them across the platform, including their status subresources.
+  # and manages them across the platform, including their status subresources
+  # and the member declarations that make a group ready.
   - apiGroups:
       - "*" #app.kubecube.io
     resources:
       - resourcegroups
       - resourcegroups/status
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - delete
+      - deletecollection
+      - patch
+      - update
+  - apiGroups:
+      - "*"
+    resources:
+      - resourcegroups/members
     verbs:
       - get
       - list

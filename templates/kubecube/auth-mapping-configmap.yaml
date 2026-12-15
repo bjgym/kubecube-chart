@@ -63,15 +63,16 @@ data:
       # app.kubecube.io CRDs, the reconcilers that evaluate them and these items
       # land together: the catalogue is the console's list of grantable
       # permissions, so it only names a permission once the deployment can honour
-      # it. resourcegroups.scope and agentpermissions.review stay off the platform
-      # level — declaring group members is a tenant/project act, and reviewing a
-      # permission request is a human act — and an agent subject holds neither.
+      # it. Platform administrators create groups across the platform and must be
+      # able to make one ready by declaring a member, so resourcegroups.scope is
+      # grantable at the platform level. Reviewing a permission request stays a
+      # tenant/project act, and an agent subject holds neither item.
       resourcegroups.manage:
         resources: "resourcegroups;resourcegroups/status"
         levels: [platform, tenant, project]
       resourcegroups.scope:
         resources: "resourcegroups/members"
-        levels: [tenant, project]
+        levels: [platform, tenant, project]
       agentsessions.manage:
         resources: "agentsessions;agentsessions/status"
         levels: [tenant, project]
