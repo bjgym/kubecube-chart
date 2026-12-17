@@ -1396,6 +1396,19 @@ rules:
       - deletecollection
       - patch
       - update
+  - apiGroups:
+      - "*"
+    resources:
+      - agentsandboxnetworkpolicies
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - delete
+      - deletecollection
+      - patch
+      - update
   ### KubeCube dependence resource bellow
   - apiGroups:
       - "*"  #monitoring.kubecube.io

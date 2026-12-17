@@ -79,12 +79,12 @@ rules:
     resources: [externalresources]
     verbs: [create, delete, get, list, patch, update, watch]
   # The agent MCP objects. cube is their controller: it watches every one of
-  # them, writes them, and owns their status and finalizers, so each of the five
+  # them, writes them, and owns their status and finalizers, so each of the six
   # types carries the full object verbs plus the two subresources. Secrets are
   # not among them: an agent surface never reads a Secret, and this rule set is
   # also the platform's own credential boundary.
   - apiGroups: [app.kubecube.io]
-    resources: [agentpermissions, agentsessions, changerequests, permissionrequests, resourcegroups]
+    resources: [agentpermissions, agentsandboxnetworkpolicies, agentsessions, changerequests, permissionrequests, resourcegroups]
     verbs: [create, delete, get, list, patch, update, watch]
   - apiGroups: [app.kubecube.io]
     resources: [agentpermissions/status, agentsessions/status, changerequests/status, permissionrequests/status, resourcegroups/status]

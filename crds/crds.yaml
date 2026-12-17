@@ -917,6 +917,37 @@ spec:
                 description: Cluster the authorized objects live in. One authorization
                   covers one cluster and the namespaces of one project.
                 type: string
+              constraints:
+                description: Constraints narrow the parameters one operation may use.
+                properties:
+                  exec:
+                    description: ExecConstraint narrows what a pod_exec call may do
+                      beyond its target object.
+                    properties:
+                      commands:
+                        description: Commands, when set, is the set of command prefixes
+                          allowed to run. A command matches when its joined words
+                          equal one entry or start with that entry followed by a space.
+                        items:
+                          type: string
+                        type: array
+                      containers:
+                        description: Containers, when set, is the only set of containers
+                          exec may enter.
+                        items:
+                          type: string
+                        type: array
+                      interactive:
+                        description: Interactive allows an attached stdin. The HTTP
+                          surface is non-interactive today, so a false value keeps
+                          that contract explicit.
+                        type: boolean
+                      timeout:
+                        description: Timeout bounds one call. Zero uses the server
+                          default.
+                        type: string
+                    type: object
+                type: object
               effect:
                 description: "PermissionEffect is what an authorization does when
                   it matches. \n Deny exists as a value rather than as an absence
@@ -926,6 +957,16 @@ spec:
                 enum:
                 - Allow
                 - Deny
+                type: string
+              execution:
+                description: Execution is where a mutating operation (apply, delete,
+                  exec) may run. Direct is an explicit production grant; apply and
+                  delete without it stay available only through the sandbox and change-request
+                  paths.
+                enum:
+                - direct
+                - sandbox
+                - change-request
                 type: string
               groupRef:
                 description: GroupRef makes this a group-scoped authorization. A Baseline
@@ -955,6 +996,31 @@ spec:
                   the group's tenant and project, and a Baseline carries none because
                   its members say where it reaches.
                 items:
+                  type: string
+                type: array
+              operations:
+                description: Operations are the actions this authorization permits.
+                  A grant that names operations uses these instead of the legacy tool
+                  list; a grant that only names tools keeps that meaning.
+                items:
+                  description: "PermissionOperation is one action an authorization
+                    can permit. \n The list is the action registry in its CRD spelling.
+                    get reads a complete object (including its YAML), list enumerates
+                    a kind under the authorization, and apply/delete change a member
+                    only when the authorization names the direct execution mode. validate
+                    and chart_versions existed as tools before the operation split
+                    and stay spellable so old authorizations keep their meaning."
+                  enum:
+                  - get
+                  - list
+                  - events
+                  - logs
+                  - exec
+                  - apply
+                  - delete
+                  - render
+                  - validate
+                  - chart_versions
                   type: string
                 type: array
               sessionRef:
@@ -995,6 +1061,39 @@ spec:
                   objects, for every condition that is set. An unset condition constrains
                   nothing.'
                 properties:
+                  excludeKinds:
+                    description: ExcludeKinds subtracts complete types from the match.
+                    items:
+                      type: string
+                    type: array
+                  excludeObjects:
+                    description: ExcludeObjects subtracts explicit objects from the
+                      match.
+                    items:
+                      description: 'TargetObject names one object an authorization
+                        or a request is about. Unlike ObjectRef it carries the API
+                        version, because a kind alone does not identify a type: the
+                        same kind can exist in two API groups.'
+                      properties:
+                        apiVersion:
+                          description: APIVersion is the fully qualified version,
+                            for example apps/v1.
+                          type: string
+                        kind:
+                          description: Kind of the object.
+                          type: string
+                        name:
+                          description: Name of the object.
+                          type: string
+                        namespace:
+                          type: string
+                        uid:
+                          description: UID pins the object across delete-and-recreate.
+                            When set, the decision must match the current object's
+                            UID as well as its name.
+                          type: string
+                      type: object
+                    type: array
                   kinds:
                     description: 'Kinds are fully qualified types, "apps/v1/Deployment"
                       or "v1/ConfigMap". A kind alone would not identify a type: two
@@ -1035,6 +1134,11 @@ spec:
                           type: string
                         namespace:
                           type: string
+                        uid:
+                          description: UID pins the object across delete-and-recreate.
+                            When set, the decision must match the current object's
+                            UID as well as its name.
+                          type: string
                       type: object
                     type: array
                 type: object
@@ -1062,11 +1166,15 @@ spec:
                   - await_request
                   - cancel_request
                   - get_resource
+                  - list_resources
                   - get_events
                   - get_logs
                   - render_member
                   - validate_change
                   - list_chart_versions
+                  - resource_apply
+                  - resource_delete
+                  - pod_exec
                   - sandbox_apply
                   - sandbox_rollback
                   - run_smoke_test
@@ -1196,6 +1304,158 @@ spec:
     storage: true
     subresources:
       status: {}
+status:
+  acceptedNames:
+    kind: ""
+    plural: ""
+  conditions: []
+  storedVersions: []
+
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.4.1
+  creationTimestamp: null
+  name: agentsandboxnetworkpolicies.app.kubecube.io
+spec:
+  group: app.kubecube.io
+  names:
+    categories:
+    - kubecube
+    kind: AgentSandboxNetworkPolicy
+    listKind: AgentSandboxNetworkPolicyList
+    plural: agentsandboxnetworkpolicies
+    singular: agentsandboxnetworkpolicy
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.groupRef.name
+      name: Group
+      type: string
+    - jsonPath: .spec.sessionRef.name
+      name: Session
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1
+    schema:
+      openAPIV3Schema:
+        description: AgentSandboxNetworkPolicy is the Schema for the agentsandboxnetworkpolicies
+          API.
+        properties:
+          apiVersion:
+            description: 'APIVersion defines the versioned schema of this representation
+              of an object. Servers should convert recognized schemas to the latest
+              internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources'
+            type: string
+          kind:
+            description: 'Kind is a string value representing the REST resource this
+              object represents. Servers may infer this from the endpoint the client
+              submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds'
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: 'AgentSandboxNetworkPolicy defines the network reach of sandboxes
+              created for a resource group or one session. The sandbox is isolated
+              by default: ingress is denied and egress is denied unless this policy
+              names a destination.'
+            properties:
+              allowAllEgress:
+                description: AllowAllEgress opens every egress destination. It exists
+                  for an operator who explicitly wants the old open-sandbox behaviour;
+                  the default is false.
+                type: boolean
+              cluster:
+                description: Cluster the sandbox runs in.
+                type: string
+              dnsAllowed:
+                description: DNSAllowed lets the sandbox resolve names through cluster
+                  DNS.
+                type: boolean
+              egress:
+                description: Egress lists the allowed destinations. When empty and
+                  AllowAllEgress is false, the sandbox can reach nothing outside itself
+                  except DNS when that option is set.
+                items:
+                  description: SandboxNetworkEgressRule is one destination a sandbox
+                    may reach. An empty rule allows all destinations; otherwise the
+                    rule matches when the destination is in the resource group's namespace
+                    or matches CIDR. Ports and protocols narrow the allowed traffic;
+                    an empty port list means every port.
+                  properties:
+                    cidr:
+                      description: CIDR is an IP block, for example 10.0.0.0/8.
+                      type: string
+                    groupNamespace:
+                      description: GroupNamespace allows egress to the resource group's
+                        own namespace.
+                      type: boolean
+                    ports:
+                      description: Ports are the destination ports. Empty means all
+                        ports.
+                      items:
+                        format: int32
+                        type: integer
+                      type: array
+                    protocols:
+                      description: Protocols are TCP, UDP or SCTP. Empty means every
+                        protocol.
+                      items:
+                        default: TCP
+                        type: string
+                      type: array
+                  type: object
+                type: array
+              groupRef:
+                description: GroupRef applies this policy to every sandbox of one
+                  group.
+                properties:
+                  cluster:
+                    description: Cluster the group's members live in.
+                    type: string
+                  name:
+                    description: Name of the ResourceGroup.
+                    type: string
+                  namespace:
+                    description: Namespace the group and its members live in.
+                    type: string
+                  uid:
+                    description: UID of the ResourceGroup.
+                    type: string
+                required:
+                - cluster
+                - name
+                - namespace
+                - uid
+                type: object
+              sessionRef:
+                description: SessionRef applies this policy to one session's sandbox.
+                properties:
+                  name:
+                    description: Name of the object.
+                    type: string
+                  namespace:
+                    description: Namespace the object lives in.
+                    type: string
+                  uid:
+                    description: UID of the object.
+                    type: string
+                required:
+                - name
+                - namespace
+                - uid
+                type: object
+            required:
+            - cluster
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources: {}
 status:
   acceptedNames:
     kind: ""
@@ -1340,11 +1600,15 @@ spec:
                   - await_request
                   - cancel_request
                   - get_resource
+                  - list_resources
                   - get_events
                   - get_logs
                   - render_member
                   - validate_change
                   - list_chart_versions
+                  - resource_apply
+                  - resource_delete
+                  - pod_exec
                   - sandbox_apply
                   - sandbox_rollback
                   - run_smoke_test
@@ -1995,6 +2259,39 @@ spec:
                   objects, for every condition that is set. An unset condition constrains
                   nothing.'
                 properties:
+                  excludeKinds:
+                    description: ExcludeKinds subtracts complete types from the match.
+                    items:
+                      type: string
+                    type: array
+                  excludeObjects:
+                    description: ExcludeObjects subtracts explicit objects from the
+                      match.
+                    items:
+                      description: 'TargetObject names one object an authorization
+                        or a request is about. Unlike ObjectRef it carries the API
+                        version, because a kind alone does not identify a type: the
+                        same kind can exist in two API groups.'
+                      properties:
+                        apiVersion:
+                          description: APIVersion is the fully qualified version,
+                            for example apps/v1.
+                          type: string
+                        kind:
+                          description: Kind of the object.
+                          type: string
+                        name:
+                          description: Name of the object.
+                          type: string
+                        namespace:
+                          type: string
+                        uid:
+                          description: UID pins the object across delete-and-recreate.
+                            When set, the decision must match the current object's
+                            UID as well as its name.
+                          type: string
+                      type: object
+                    type: array
                   kinds:
                     description: 'Kinds are fully qualified types, "apps/v1/Deployment"
                       or "v1/ConfigMap". A kind alone would not identify a type: two
@@ -2035,6 +2332,11 @@ spec:
                           type: string
                         namespace:
                           type: string
+                        uid:
+                          description: UID pins the object across delete-and-recreate.
+                            When set, the decision must match the current object's
+                            UID as well as its name.
+                          type: string
                       type: object
                     type: array
                 type: object
@@ -2059,11 +2361,15 @@ spec:
                   - await_request
                   - cancel_request
                   - get_resource
+                  - list_resources
                   - get_events
                   - get_logs
                   - render_member
                   - validate_change
                   - list_chart_versions
+                  - resource_apply
+                  - resource_delete
+                  - pod_exec
                   - sandbox_apply
                   - sandbox_rollback
                   - run_smoke_test

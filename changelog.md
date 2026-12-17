@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Feature
+- ship the `agentsandboxnetworkpolicies.app.kubecube.io` CRD and grant the
+  platform service account and the built-in platform administrator the access
+  the sandbox controller and console need to configure sandbox egress policy
 - ship the agent MCP component behind `global.componentsEnable.mcp` (default
   `"false"`): the chart creates the `kubecube-mcp-token` Secret with
   `lookup`+`randAlphaNum` so the signing key survives upgrades and never appears
