@@ -279,6 +279,24 @@ Member clusters run their own `warden` release. Its webhook configuration is
 updated by that release's own `pre-upgrade` hook, so a pivot upgrade does not
 reach it: upgrade every member's `warden` release after the pivot.
 
+## AI working environments
+
+The optional agentenv component now defaults to bundled PostgreSQL (enabled
+when the component is enabled); when `agentenv.encKey` is empty the chart
+generates a 32-byte key on first install and keeps it through a lookup of the
+existing secret on upgrade. Set `agentenv.encKey` or
+`agentenv.db.existingSecret` when the secret is managed outside Helm.
+
+`agentenv.mcpURL` is the cube MCP endpoint injected into an AI working
+environment's agent CLI. Empty derives it from `agentenv.publicBaseURL`, then
+the console OAuth host (`kubecube.authConfig.global.host`), each with `/mcp`.
+It must be reachable from the environment's cluster; the console nginx already
+serves `/mcp`.
+
+The component also requires `agentenv.cubeServiceAccount.accessKey` and
+`secretKey` (a KubeCube user key) for the platform identity that creates the
+environment; without it the `ai-environments` API answers 503.
+
 ## Enabling the MCP endpoint
 
 The MCP component is off by default (`global.componentsEnable.mcp: "false"`). It

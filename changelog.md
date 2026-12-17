@@ -1,6 +1,15 @@
 # v1.8.3
 
 ## Feature
+- add the `resourcegroups.ai` catalogue item (`resourcegroups/ai`) and grant it
+  to the built-in platform, tenant and project administrator roles so the
+  console's one-action AI working environment can open preset-bounded sessions
+  without granting raw `agentsessions.manage`; `agentenv.mcpURL` names the cube
+  MCP endpoint injected into an AI environment, defaulting to
+  `agentenv.publicBaseURL/mcp` or the OAuth console host plus `/mcp`; when a
+  persistent store is enabled and `agentenv.encKey` is empty, the chart now
+  generates and preserves an encryption key instead of failing, and bundled
+  PostgreSQL is enabled by default for the optional component.
 - ship the `agentsandboxnetworkpolicies.app.kubecube.io` CRD and grant the
   platform service account and the built-in platform administrator the access
   the sandbox controller and console need to configure sandbox egress policy;

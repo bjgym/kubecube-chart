@@ -73,6 +73,13 @@ data:
       resourcegroups.scope:
         resources: "resourcegroups/members"
         levels: [platform, tenant, project]
+      # Configuring a resource group's AI working environment. The item is a
+      # subresource of the group so it resolves through the group's REST
+      # mapping, and it is separate from agentsessions.manage: the console's
+      # one-action AI flow must be usable without granting raw session specs.
+      resourcegroups.ai:
+        resources: "resourcegroups/ai"
+        levels: [platform, tenant, project]
       agentsessions.manage:
         resources: "agentsessions;agentsessions/status"
         levels: [tenant, project]

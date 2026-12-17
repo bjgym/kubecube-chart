@@ -85,6 +85,18 @@ spec:
             {{- end }}
             - name: AGENTENV_PUBLIC_BASE_URL
               value: {{ .Values.agentenv.publicBaseURL | quote }}
+            {{- $mcpURL := .Values.agentenv.mcpURL }}
+            {{- if not $mcpURL }}
+            {{- if .Values.agentenv.publicBaseURL }}
+            {{- $mcpURL = printf "%s/mcp" (trimSuffix "/" .Values.agentenv.publicBaseURL) }}
+            {{- else if .Values.kubecube.authConfig.global.host }}
+            {{- $mcpURL = printf "%s/mcp" (trimSuffix "/" .Values.kubecube.authConfig.global.host) }}
+            {{- end }}
+            {{- end }}
+            {{- if $mcpURL }}
+            - name: KUBECUBE_MCP_URL
+              value: {{ $mcpURL | quote }}
+            {{- end }}
             - name: ENVD_IMAGE
               value: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.envd) .Values.agentenv.envdImage | quote }}
             - name: BROWSER_IMAGE

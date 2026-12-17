@@ -529,6 +529,9 @@ agentenv:
   cubeTLSServerName: ""
   auditURL: ""
   publicBaseURL: ""
+  # Cube MCP endpoint the AI working environment's agent CLI reaches. Empty derives
+  # <publicBaseURL>/mcp; set this when the public URL differs from the console entry.
+  mcpURL: ""
   pivotCluster: ""
   # Dedicated container listener serving /llm/* and the environment-scoped /mcp gateway
   # for Runtime Pods, so pod NetworkPolicy egress does not expose the REST API on port 8080.
@@ -581,7 +584,7 @@ agentenv:
     driver: "postgres"
     dsn: ""
     existingSecret: ""
-    bundledPostgresEnable: false
+    bundledPostgresEnable: true
     # Official postgres image (listens on 5432 and honours POSTGRES_* env vars).
     # Like gitImage and socatImage above, this is a full third-party reference
     # used verbatim: composing it with global.hub would point at a kubecube
@@ -592,8 +595,9 @@ agentenv:
     password: "agentenv-db-change-me"
     resources: { }
   # 32-byte AES-256-GCM key used to encrypt envd tokens, gateway credentials, and LLM master keys.
-  # Required (or provide agentenv.db.existingSecret) when db.dsn or db.bundledPostgresEnable is set;
-  # empty in memory-only dev mode generates an ephemeral key at startup.
+  # Empty with a database enabled generates a random key on first install and preserves it through
+  # a lookup of the existing Secret on upgrade; set it explicitly (or use agentenv.db.existingSecret)
+  # when the Secret is managed outside Helm. Empty in memory-only dev mode generates an ephemeral key.
   encKey: ""
   cubeServiceAccount:
     accessKey: ""

@@ -1354,6 +1354,21 @@ rules:
       - deletecollection
       - patch
       - update
+  # The resource group AI access item. The one-action AI flow onboards a preset
+  # session through resourcegroups/ai instead of raw agentsession permissions.
+  - apiGroups:
+      - "*"
+    resources:
+      - resourcegroups/ai
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - delete
+      - deletecollection
+      - patch
+      - update
   - apiGroups:
       - "*"
     resources:
