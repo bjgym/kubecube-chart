@@ -297,6 +297,11 @@ The component also requires `agentenv.cubeServiceAccount.accessKey` and
 `secretKey` (a KubeCube user key) for the platform identity that creates the
 environment; without it the `ai-environments` API answers 503.
 
+`kubecube.env.agentenvGroupMCPURL` names the public environment MCP endpoint
+advertised by the session's `agent_environment` tool; empty derives it from
+`agentenv.publicBaseURL` or the console OAuth host plus
+`/api/v1/agentenv/mcp/group` when the agentenv component is enabled.
+
 ## Enabling the MCP endpoint
 
 The MCP component is off by default (`global.componentsEnable.mcp: "false"`). It
