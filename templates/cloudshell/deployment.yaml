@@ -15,7 +15,7 @@ spec:
         kubecube.io/app: kubecube-cloud-shell
         app: cloudshell
     spec:
-      {{- with .Values.cloudshell.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.cloudshell.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -23,7 +23,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.cloudshell.tolerations}}
+      {{- with (concat (default (list) .Values.cloudshell.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -37,7 +37,7 @@ spec:
           name: localtime
       containers:
         - name: cloud-shell
-          image: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.cloudshell) .Values.cloudshell.image | quote }}
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.cloudshell "override" .Values.cloudshell.image "root" .) | quote }}
           env:
             - name: KUBECUBE_NAMESPACE
               value: {{ template "kubecube.namespace" . }}

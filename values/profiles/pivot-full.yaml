@@ -1,0 +1,29 @@
+# Full pivot cluster with every platform component and hotplug off.
+global:
+  componentsEnable:
+    kubecube: "true"
+    warden: "true"
+    audit: "true"
+    webconsole: "true"
+    cloudshell: "true"
+    frontend: "true"
+    netmgmt: "true"
+    mcp: "true"
+    agentenv: "true"
+  hotPlugEnable:
+    pivot:
+      logseer: "disabled"
+      logagent: "disabled"
+      elasticsearch: "disabled"
+      monitoring: "disabled"
+      thanos: "disabled"
+    common:
+      logseer: "disabled"
+      logagent: "disabled"
+      elasticsearch: "disabled"
+      monitoring: "disabled"
+      thanos: "disabled"
+
+kubecube:
+  env:
+    wardenRegisterModeEnable: "true"

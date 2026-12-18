@@ -1,0 +1,18 @@
+# Member-cluster environment overlay paired with values/profiles/member.yaml.
+global:
+  # Reachable pivot control-plane address used by warden and cloud shell.
+  nodeIP: "203.0.113.10"
+  # Optional registry/repository prefix for air-gapped member clusters.
+  imageRegistryOverride: ""
+  # Dependencies run in the pivot or outside this chart.
+  dependencesEnable:
+    ingressController: "false"
+    localPathStorage: "false"
+    metricServer: "false"
+
+warden:
+  containers:
+    warden:
+      args:
+        # Cluster name reported to the pivot during registration.
+        cluster: "member-cluster"

@@ -1,4 +1,4 @@
-{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -28,5 +28,5 @@ data:
           60         ; minimum
     )
     @   IN NS  ns.{{ .Values.agentenv.preview.baseDomain }}.
-    *.{{ .Values.agentenv.preview.baseDomain }}. IN A {{ required "agentenv.preview.dns.ingressIP is required when preview DNS is enabled" .Values.agentenv.preview.dns.ingressIP }}
+    *.{{ .Values.agentenv.preview.baseDomain }}. IN A {{ required "agentenv.preview.dns.ingressIP or global.nodeIP is required when preview DNS is enabled" (include "kubecube.agentenvPreviewIngressIP" .) }}
 {{- end }}

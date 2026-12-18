@@ -1,3 +1,4 @@
+{{- $hookTolerations := concat (list (dict "key" "node-role.kubernetes.io/master" "operator" "Exists") (dict "key" "node-role.kubernetes.io/control-plane" "operator" "Exists")) (default (list) .Values.global.tolerations) }}
 {{- if eq .Values.global.certs.mode "custom" }}
 apiVersion: v1
 kind: ConfigMap
@@ -39,10 +40,22 @@ spec:
         app.kubernetes.io/instance: kubecube
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
     spec:
+      {{- with .Values.global.nodeSelector }}
+      nodeSelector:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $hookTolerations }}
+      tolerations:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
       restartPolicy: Never
       containers:
         - name: post-install
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.kubectl }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.kubectl "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -63,7 +76,7 @@ spec:
             name: kubecube-static-resources
         - name: kubeconfigs
           secret:
-            secretName: kubeconfigs
+            secretName: {{ include "kubecube.kubeconfigsSecretName" . }}
             defaultMode: 420
             items:
               - key: localCluster

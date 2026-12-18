@@ -1,0 +1,25 @@
+# Local VM environment for the pivot-full profile.
+#
+# helm upgrade --install kubecube kubecube-chart -n kubecube-system --create-namespace -f kubecube-chart/values/profiles/pivot-full.yaml -f kubecube-chart/values/envs/vm-local.yaml --wait --timeout 10m
+# Add a private *.secret.yaml overlay for credentials before using --wait.
+global:
+  nodeIP: "172.16.233.142"
+  # Pin all platform workloads to the local VM node.
+  nodeSelector: { kubernetes.io/hostname: vm5 }
+  # Ingress, local-path storage, and metrics are managed outside this chart.
+  dependencesEnable:
+    ingressController: "false"
+    localPathStorage: "false"
+    metricServer: "false"
+
+netmgmt:
+  # Verify the local Cilium profile before enabling policy writes.
+  policyProfile: cilium-1.16-standard
+
+agentenv:
+  preview:
+    # Local preview domains use the private CoreDNS image below.
+    baseDomain: "mesh.com"
+    ingressClass: "nginx"
+    dns:
+      image: "127.0.0.1:30500/coredns/coredns:v1.11.1"

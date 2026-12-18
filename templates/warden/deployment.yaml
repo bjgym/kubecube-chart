@@ -18,7 +18,7 @@ spec:
         app: warden
     spec:
       serviceAccountName: {{ template "kubecube.serviceAccountName" . }}
-      {{- with .Values.warden.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.warden.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -26,7 +26,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.warden.tolerations}}
+      {{- with (concat (default (list) .Values.warden.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -61,14 +61,17 @@ spec:
             - name: CUBE_NAMESPACE
               value: {{ template "kubecube.namespace" . }}
             - name: JWT_SECRET
-              value: {{ .Values.warden.containers.warden.env.JWTSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kubecube.jwtSecretName" . }}
+                  key: jwtSecret
             - name: GIN_MODE
               value: release
             - name: TZ
               value: Asia/Shanghai
             - name: DETACHED_NS_LABEL_KEY
               value: {{ .Values.warden.containers.warden.env.DetachedNsLabelKey }}
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.warden }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.warden "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           name: warden
           resources:
@@ -113,7 +116,7 @@ spec:
               value: "{{ .Values.warden.containers.downloader.env.downloadCharts }}"
             - name: DOWNLOAD_URL
               value: "{{ .Values.warden.containers.downloader.env.downloadURL }}"
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.wardenInit }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.wardenInit "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           name: downloader
           volumeMounts:
@@ -127,7 +130,7 @@ spec:
           name: logs
         - name: kubeconfigs
           secret:
-            secretName: kubeconfigs
+            secretName: {{ include "kubecube.kubeconfigsSecretName" . }}
             defaultMode: 420
             items:
               - key: pivotCluster

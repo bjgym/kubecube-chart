@@ -3,6 +3,22 @@
 ## Feature
 - note in `mcp.args.defaultSessionTTLSeconds` that the platform ceiling is now 24 hours (unless the group object sets a smaller `maxSessionTTL`), while an AI working environment can request an effectively unlimited lifetime through its own API
 - carry the `agent_environment` tool in the app-group CRDs so an AI session can be granted its resource group's isolated agent environment, and add the optional `kubecube.env.agentenvGroupMCPURL` value (default derived from `agentenv.publicBaseURL` or the console OAuth host plus `/api/v1/agentenv/mcp/group`) for the endpoint the cube agent surface advertises
+- add the layered values layout under `values/`: role profiles in
+  `values/profiles/`, cluster topology overlays in `values/envs/`, and private
+  `*.secret.yaml` / `*.secrets.yaml` credential overlays that are ignored by Git
+  and chart packaging; replace the root `values-vm-full.yaml` with
+  `values/envs/vm-local.yaml`
+- add `global.imageRegistryOverride` for mirroring every chart image, including
+  subchart and third-party images, extend `global.nodeSelector` and
+  `global.tolerations` across platform workloads and hook Jobs, and add
+  `global.storageClass` fallbacks for bundled agentenv storage
+- derive preview DNS and ingress addresses from `global.nodeIP` when their
+  dedicated values are empty, make the `agentenv-preview-dns` Service type and
+  `hostPort` configurable, and support storage class overrides for bundled
+  agentenv storage
+- generate and preserve `kubecube-jwt-secret`, preserve `kubeconfigs` and
+  `agentenv-secrets` data through upgrade `lookup`, and support
+  `global.existingJwtSecret` and `global.existingKubeconfigsSecret`
 - add the `resourcegroups.ai` catalogue item (`resourcegroups/ai`) and grant it
   to the built-in platform, tenant and project administrator roles so the
   console's one-action AI working environment can open preset-bounded sessions
@@ -127,6 +143,10 @@
   with `subPath` and would otherwise never reach a running pod
 
 ## BugFix
+- clean up the pre-upgrade Job and its ConfigMap before recreating them, so a
+  failed or timed-out upgrade can be retried
+- route the preview DNS templates through `kubecube.valueEnabled`, so boolean
+  and string component switches render the same resources
 - let the platform administrator declare group members. `aggregate-to-platform-admin`
   now carries `resourcegroups/members`, and `resourcegroups.scope` is grantable
   at the platform level, so the account that creates a group can perform the

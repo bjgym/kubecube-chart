@@ -1,4 +1,14 @@
 {{- if eq .Values.global.dependencesEnable.metricServer "true" }}
+{{- $hubReg := trimSuffix "/" (default "" .Values.global.imageRegistryOverride) | default .Values.global.hub.registry -}}
+{{- $override := trimSuffix "/" (default "" .Values.global.imageRegistryOverride) -}}
+{{- $metricsImage := .Values.global.images.metricsServer -}}
+{{- if contains "/" $metricsImage -}}
+{{- if and $override (not (hasPrefix (printf "%s/" $override) $metricsImage)) -}}
+{{- $metricsImage = printf "%s/%s" $override (join "/" (rest (splitList "/" $metricsImage))) -}}
+{{- end -}}
+{{- else -}}
+{{- $metricsImage = printf "%s/%s/%s" $hubReg .Values.global.hub.project $metricsImage -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -30,10 +40,10 @@ spec:
             - --kubelet-use-node-status-port
             - --kubelet-insecure-tls  #增加
             - --kubelet-preferred-address-types=InternalDNS,InternalIP,ExternalDNS,ExternalIP,Hostname #增加
-          # A value that already names a registry is used as written, so an installer
-          # can point at a mirror without the chart composing a project namespace onto
-          # it; a bare name keeps the old behaviour.
-          image: {{ if contains "/" .Values.global.images.metricsServer }}{{ .Values.global.images.metricsServer }}{{ else }}{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.metricsServer }}{{ end }}
+          # A registry-qualified value is used as written unless
+          # global.imageRegistryOverride replaces its leading registry segment. A
+          # bare name is composed with global.hub.registry and global.hub.project.
+          image: {{ $metricsImage | quote }}
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3

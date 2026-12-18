@@ -21,7 +21,7 @@ spec:
       # The component has no Kubernetes client: every operation is proxied
       # through cube as the calling user. Do not give it a token.
       automountServiceAccountToken: false
-      {{- with .Values.netmgmt.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.netmgmt.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -29,7 +29,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.netmgmt.tolerations }}
+      {{- with (concat (default (list) .Values.netmgmt.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -39,7 +39,7 @@ spec:
       {{- end }}
       containers:
         - name: netmgmt
-          image: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.netmgmt) .Values.netmgmt.image | quote }}
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.netmgmt "override" .Values.netmgmt.image "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           resources:
           {{- toYaml .Values.netmgmt.resources | nindent 12 }}

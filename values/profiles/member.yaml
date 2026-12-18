@@ -1,0 +1,25 @@
+# Member cluster role: warden and cloud shell only, with hotplug off.
+global:
+  componentsEnable:
+    kubecube: "false"
+    warden: "true"
+    audit: "false"
+    webconsole: "false"
+    cloudshell: "true"
+    frontend: "false"
+    netmgmt: "false"
+    mcp: "false"
+    agentenv: "false"
+  hotPlugEnable:
+    common:
+      logseer: "disabled"
+      logagent: "disabled"
+      elasticsearch: "disabled"
+      monitoring: "disabled"
+      thanos: "disabled"
+
+warden:
+  containers:
+    warden:
+      args:
+        inMemberCluster: true

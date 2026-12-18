@@ -18,7 +18,7 @@ spec:
         app: audit
     spec:
       serviceAccountName: {{ template "kubecube.serviceAccountName" . }}
-      {{- with .Values.audit.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.audit.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -26,7 +26,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.audit.tolerations}}
+      {{- with (concat (default (list) .Values.audit.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -36,7 +36,7 @@ spec:
       {{- end }}
       containers:
         - name: kubecube-audit
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.audit }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.audit "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           resources:
           {{- toYaml .Values.audit.resources | nindent 12 }}
@@ -44,7 +44,10 @@ spec:
             - containerPort: 8888
           env:
             - name: JWT_SECRET
-              value: "56F0D8DB90241C6E"
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kubecube.jwtSecretName" . }}
+                  key: jwtSecret
           livenessProbe:
             httpGet:
               path: /healthz

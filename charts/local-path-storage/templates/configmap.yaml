@@ -1,4 +1,5 @@
 {{- if eq .Values.global.dependencesEnable.localPathStorage "true" }}
+{{- $hubReg := trimSuffix "/" (default "" .Values.global.imageRegistryOverride) | default .Values.global.hub.registry -}}
 kind: ConfigMap
 apiVersion: v1
 metadata:
@@ -58,7 +59,7 @@ data:
     spec:
       containers:
       - name: helper-pod
-        image: {{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.localPathStorageProvisioner }}
+        image: {{ $hubReg }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.localPathStorageProvisioner }}
         imagePullPolicy: IfNotPresent
 ---
 {{- end }}

@@ -1,4 +1,4 @@
-{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,11 +19,11 @@ spec:
         kubecube.io/app: agentenv-preview-dns
     spec:
       automountServiceAccountToken: false
-      {{- with .Values.agentenv.preview.dns.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.agentenv.preview.dns.nodeSelector) }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.agentenv.preview.dns.tolerations }}
+      {{- with (concat (default (list) .Values.agentenv.preview.dns.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -33,7 +33,7 @@ spec:
       {{- end }}
       containers:
         - name: coredns
-          image: {{ .Values.agentenv.preview.dns.image | quote }}
+          image: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.preview.dns.image "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           args: ["-conf", "/etc/coredns/Corefile"]
           securityContext:
@@ -52,11 +52,15 @@ spec:
           ports:
             - name: dns-udp
               containerPort: 53
+              {{- if gt (.Values.agentenv.preview.dns.hostPort | int) 0 }}
               hostPort: {{ .Values.agentenv.preview.dns.hostPort | int }}
+              {{- end }}
               protocol: UDP
             - name: dns-tcp
               containerPort: 53
+              {{- if gt (.Values.agentenv.preview.dns.hostPort | int) 0 }}
               hostPort: {{ .Values.agentenv.preview.dns.hostPort | int }}
+              {{- end }}
               protocol: TCP
           livenessProbe:
             httpGet:

@@ -1,4 +1,5 @@
 {{- if eq .Values.global.dependencesEnable.localPathStorage "true" }}
+{{- $hubReg := trimSuffix "/" (default "" .Values.global.imageRegistryOverride) | default .Values.global.hub.registry -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,7 +18,7 @@ spec:
       serviceAccountName: local-path-provisioner-service-account
       containers:
         - name: local-path-provisioner
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.localPathStorageProvisioner }}"
+          image: "{{ $hubReg }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.localPathStorageProvisioner }}"
           imagePullPolicy: IfNotPresent
           command:
             - local-path-provisioner

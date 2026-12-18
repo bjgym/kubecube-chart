@@ -1,4 +1,5 @@
 {{- if eq .Values.global.dependencesEnable.ingressController "true" }}
+{{- $hubReg := trimSuffix "/" (default "" .Values.global.imageRegistryOverride) | default .Values.global.hub.registry -}}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -32,7 +33,7 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.ingressControllerJob }}"
+          image: "{{ $hubReg }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.ingressControllerJob }}"
           imagePullPolicy: IfNotPresent
           name: create
           securityContext:
@@ -81,7 +82,7 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.ingressControllerJob }}"
+          image: "{{ $hubReg }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.ingressControllerJob }}"
           imagePullPolicy: IfNotPresent
           name: patch
           securityContext:

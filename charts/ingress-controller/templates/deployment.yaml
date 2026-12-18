@@ -1,4 +1,5 @@
 {{- if eq .Values.global.dependencesEnable.ingressController "true" }}
+{{- $hubReg := trimSuffix "/" (default "" .Values.global.imageRegistryOverride) | default .Values.global.hub.registry -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -49,7 +50,7 @@ spec:
                   fieldPath: metadata.namespace
             - name: LD_PRELOAD
               value: /usr/local/lib/libmimalloc.so
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.ingressController }}"
+          image: "{{ $hubReg }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.ingressController }}"
           imagePullPolicy: IfNotPresent
           lifecycle:
             preStop:

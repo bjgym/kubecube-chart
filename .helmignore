@@ -23,3 +23,6 @@
 .vscode/
 # Developer scripts, not part of the chart payload
 hack/
+# Private Helm credential overlays
+*.secret.yaml
+*.secrets.yaml

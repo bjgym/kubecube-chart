@@ -83,6 +83,76 @@ Accepts both the chart's string feature values and Helm --set boolean values.
 {{- if or (eq (toString .) "true") (eq (toString .) "enabled") -}}true{{- else -}}false{{- end -}}
 {{- end -}}
 
+{{/*
+Rewrite an image reference to use global.imageRegistryOverride. Bare image names
+gain the library namespace; full references keep their repository path.
+*/}}
+{{- define "kubecube.rewriteImage" -}}
+{{- $img := .image -}}
+{{- $override := trimSuffix "/" (default "" .root.Values.global.imageRegistryOverride) -}}
+{{- if not $override -}}
+{{- $img -}}
+{{- else if hasPrefix (printf "%s/" $override) $img -}}
+{{- $img -}}
+{{- else -}}
+{{- $parts := splitList "/" $img -}}
+{{- if eq (len $parts) 1 -}}
+{{- printf "%s/library/%s" $override $img -}}
+{{- else -}}
+{{- $first := first $parts -}}
+{{- if or (contains "." $first) (contains ":" $first) (eq $first "localhost") -}}
+{{- printf "%s/%s" $override (join "/" (rest $parts)) -}}
+{{- else -}}
+{{- printf "%s/%s" $override $img -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Resolve a platform image from global.hub/global.images, an optional full reference
+override, and global.imageRegistryOverride.
+*/}}
+{{- define "kubecube.hubImage" -}}
+{{- $raw := default "" .override -}}
+{{- if not $raw -}}
+{{- if contains "/" .name -}}
+{{- $raw = .name -}}
+{{- else -}}
+{{- $raw = printf "%s/%s/%s" .root.Values.global.hub.registry .root.Values.global.hub.project .name -}}
+{{- end -}}
+{{- end -}}
+{{- include "kubecube.rewriteImage" (dict "image" $raw "root" .root) -}}
+{{- end -}}
+
+{{/*
+Return the registry host used to pull all images.
+*/}}
+{{- define "kubecube.effectiveRegistryHost" -}}
+{{- $override := trimSuffix "/" (default "" .Values.global.imageRegistryOverride) -}}
+{{- if $override -}}
+{{- first (splitList "/" $override) -}}
+{{- else -}}
+{{- .Values.global.hub.registry -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvPreviewDNSIP" -}}
+{{- default .Values.global.nodeIP .Values.agentenv.preview.dns.dnsIP -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvPreviewIngressIP" -}}
+{{- default .Values.global.nodeIP .Values.agentenv.preview.dns.ingressIP -}}
+{{- end -}}
+
+{{- define "kubecube.jwtSecretName" -}}
+{{- default "kubecube-jwt-secret" .Values.global.existingJwtSecret -}}
+{{- end -}}
+
+{{- define "kubecube.kubeconfigsSecretName" -}}
+{{- default "kubeconfigs" .Values.global.existingKubeconfigsSecret -}}
+{{- end -}}
+
 {{- define "kubecube.webhook.caBundle" -}}
 {{- if eq .Values.global.certs.mode "auto" }}
 caBundle: {{ print "{{ ca_crt }}" }}

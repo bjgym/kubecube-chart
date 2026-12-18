@@ -25,6 +25,7 @@
 # and must not invent. A CRD whose schema changed between versions is a
 # migration, and it belongs to a release that says so - not to this hook.
 {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
+{{- $hookTolerations := concat (list (dict "key" "node-role.kubernetes.io/master" "operator" "Exists") (dict "key" "node-role.kubernetes.io/control-plane" "operator" "Exists")) (default (list) .Values.global.tolerations) }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -33,7 +34,7 @@ metadata:
   annotations:
     "helm.sh/hook": pre-upgrade
     "helm.sh/hook-weight": "2"
-    "helm.sh/hook-delete-policy": hook-succeeded
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 data:
   warden-webhook-configuration.yaml: |-
     {{- include "warden.webhook.configuration" . | nindent 4 }}
@@ -107,7 +108,7 @@ metadata:
   annotations:
     "helm.sh/hook": pre-upgrade
     "helm.sh/hook-weight": "3"
-    "helm.sh/hook-delete-policy": hook-succeeded
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
 spec:
   backoffLimit: 2
   parallelism: 1
@@ -120,10 +121,22 @@ spec:
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
     spec:
       serviceAccountName: kubecube-pre-upgrade
+      {{- with .Values.global.nodeSelector }}
+      nodeSelector:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $hookTolerations }}
+      tolerations:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
       restartPolicy: Never
       initContainers:
         - name: fill-the-bundle
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.kubectl }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.kubectl "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -152,7 +165,7 @@ spec:
             {{- end }}
       containers:
         - name: pre-upgrade
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.kubectl }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.kubectl "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh

@@ -34,6 +34,35 @@ To install the chart with the release name `kubecube` or `warden` in namespace `
 git clone https://github.com/kubecube-io/kubecube-chart.git
 ```
 
+## Layered deployment
+
+Values are split into three independent layers:
+
+1. `values/profiles/`: cluster role and enabled components. `pivot-core.yaml` installs the six core pivot components, `pivot-full.yaml` enables every component, and `member.yaml` installs a member cluster.
+2. `values/envs/`: cluster topology such as `global.nodeIP`, storage classes, dependency toggles, registry mirroring, and preview DNS placement. `onprem-harbor.yaml`, `cloud-managed.yaml`, `vm-local.yaml`, and `member-cluster.yaml` cover the common environments; `env.example.yaml` is the starting point for a new one.
+3. Private credential overlays: files named `*.secret.yaml` or `*.secrets.yaml`. Git and chart packaging ignore these patterns. `values/secrets.example.yaml` lists the available keys: JWT secret, kubeconfigs, agentenv service keys, and database password.
+
+Create a private values file for the target cluster and apply the three layers together:
+
+```console
+helm upgrade --install kubecube ./kubecube-chart \
+  --namespace kubecube-system --create-namespace \
+  -f ./kubecube-chart/values/profiles/pivot-full.yaml \
+  -f ./kubecube-chart/values/envs/vm-local.yaml \
+  -f ./kubecube.secret.yaml \
+  --wait --timeout 10m
+```
+
+For a member cluster, pair `profiles/member.yaml` with `envs/member-cluster.yaml` and its own private credentials overlay.
+
+### Private registry mirroring
+
+Set `global.imageRegistryOverride` to a registry or registry/repository prefix, for example `harbor.corp.internal/mirror`. The rewrite applies to platform, third-party, and subchart images: registry-qualified references replace their leading registry segment with the prefix, bare third-party images gain the `library/` namespace (for example `busybox:1.36` becomes `<override>/library/busybox:1.36`), platform images composed from `global.hub.project` become `<override>/<project>/<image>`, and images already under the prefix are left unchanged. `global.hub` and `global.images` continue to define the upstream image names and tags. Set `global.imagePullSecrets` when the mirror requires pull credentials.
+
+### Upgrading with preserved credentials
+
+`helm upgrade --install ... --wait --timeout 10m` applies the rendered manifests and waits for the release to become ready. When chart-managed Secret inputs are empty or still at their documented placeholder, Helm `lookup` retains generated JWT, kubeconfig, agentenv credential, PostgreSQL, encryption-key, and MCP token values across upgrades. Use `global.existingJwtSecret`, `global.existingKubeconfigsSecret`, or `agentenv.db.existingSecret` to reference externally managed Secrets instead.
+
 ## Install pivot cluster
 
 Create `pivot-value.yaml` and set values as you wish.

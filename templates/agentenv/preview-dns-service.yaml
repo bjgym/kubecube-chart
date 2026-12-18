@@ -1,4 +1,4 @@
-{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq .Values.global.componentsEnable.kubecube "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -8,8 +8,8 @@ metadata:
     kubecube.io/app: agentenv-preview-dns
 spec:
   # Clients are told one nameserver address, so the Service must have a stable
-  # IP. LoadBalancer keeps that address when the Pod is rescheduled.
-  type: LoadBalancer
+  # IP. ClusterIP is the default; LoadBalancer exposes that address remotely.
+  type: {{ default "ClusterIP" .Values.agentenv.preview.dns.service.type }}
   selector:
     kubecube.io/app: agentenv-preview-dns
   ports:

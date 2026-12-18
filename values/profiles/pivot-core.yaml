@@ -1,0 +1,12 @@
+# Pivot cluster with the six core platform components.
+global:
+  componentsEnable:
+    kubecube: "true"
+    warden: "true"
+    audit: "true"
+    webconsole: "true"
+    cloudshell: "true"
+    frontend: "true"
+    netmgmt: "false"
+    mcp: "false"
+    agentenv: "false"

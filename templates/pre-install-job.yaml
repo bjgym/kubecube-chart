@@ -1,4 +1,5 @@
 {{- if eq .Values.global.certs.mode "auto" }}
+{{- $hookTolerations := concat (list (dict "key" "node-role.kubernetes.io/master" "operator" "Exists") (dict "key" "node-role.kubernetes.io/control-plane" "operator" "Exists")) (default (list) .Values.global.tolerations) }}
 {{- /*
 The addresses the serving certificate has to name.
 
@@ -79,10 +80,22 @@ spec:
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
     spec:
       serviceAccountName: kubecube-pre-job
+      {{- with .Values.global.nodeSelector }}
+      nodeSelector:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $hookTolerations }}
+      tolerations:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
       restartPolicy: Never
       initContainers:
         - name: init
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.cfssl }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.cfssl "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           workingDir: /opt/mount
           command:
@@ -115,7 +128,7 @@ spec:
               mountPath: /opt/configs
       containers:
         - name: pre-install
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.kubectl }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.kubectl "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           workingDir: /opt/mount
           command:

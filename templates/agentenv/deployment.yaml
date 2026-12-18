@@ -24,7 +24,7 @@ spec:
     spec:
       serviceAccountName: agentenv
       automountServiceAccountToken: false
-      {{- with .Values.agentenv.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.agentenv.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -32,7 +32,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.agentenv.tolerations }}
+      {{- with (concat (default (list) .Values.agentenv.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -42,7 +42,7 @@ spec:
       {{- end }}
       containers:
         - name: agentenv
-          image: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.agentenv) .Values.agentenv.image | quote }}
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenv "override" .Values.agentenv.image "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsNonRoot: true
@@ -98,15 +98,15 @@ spec:
               value: {{ $mcpURL | quote }}
             {{- end }}
             - name: ENVD_IMAGE
-              value: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.envd) .Values.agentenv.envdImage | quote }}
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.envd "override" .Values.agentenv.envdImage "root" .) | quote }}
             - name: BROWSER_IMAGE
-              value: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.agentenvBrowser) .Values.agentenv.browserImage | quote }}
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvBrowser "override" .Values.agentenv.browserImage "root" .) | quote }}
             - name: GIT_IMAGE
-              value: {{ .Values.agentenv.gitImage | quote }}
+              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.gitImage "root" .) | quote }}
             - name: PIPELINE_BUILDER_IMAGE
-              value: {{ .Values.agentenv.pipeline.builderImage | quote }}
+              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.pipeline.builderImage "root" .) | quote }}
             - name: PIPELINE_SCRIPT_IMAGE
-              value: {{ .Values.agentenv.pipeline.scriptImage | quote }}
+              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.pipeline.scriptImage "root" .) | quote }}
             {{- if $pipelineCachePVC }}
             - name: PIPELINE_CACHE_PVC
               value: {{ $pipelineCachePVC | quote }}
@@ -120,7 +120,7 @@ spec:
               value: {{ .Values.agentenv.preview.tlsSecret | quote }}
             {{- end }}
             - name: SOCAT_IMAGE
-              value: {{ .Values.agentenv.socatImage | quote }}
+              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.socatImage "root" .) | quote }}
             - name: DB_DRIVER
               value: {{ .Values.agentenv.db.driver | quote }}
             - name: DB_DSN

@@ -5,6 +5,17 @@ global:
   # control-plane node IP which is used for exporting NodePort svc.
   nodeIP: "x.x.x.x"
 
+  # Default scheduling for platform workloads. A component nodeSelector takes
+  # precedence when set; global tolerations are appended to component defaults.
+  nodeSelector: { }
+  tolerations: [ ]
+
+  # JWT signing and external credential overrides. An empty jwtSecret preserves
+  # the existing Secret during upgrades and falls back to legacy component values.
+  jwtSecret: ""
+  existingJwtSecret: ""
+  existingKubeconfigsSecret: ""
+
   # set "true" to deploy if there were not already in cluster.
   dependencesEnable:
     ingressController: "true"
@@ -49,6 +60,10 @@ global:
   imagePullSecrets: [ ]
 
   dataDir: "/data"
+
+  # Default StorageClass for bundled persistent volume claims. Component-level
+  # storageClassName values take precedence.
+  storageClass: ""
 
   localKubeConfig: xx # local cluster kubeconfig base64
   pivotKubeConfig: xx # pivot cluster kubeconfig base64
@@ -102,6 +117,9 @@ global:
     username: kubecube
     password: XXX
     email: kubecube@163.com
+
+  # Registry/repository mirror prefix applied to every chart image.
+  imageRegistryOverride: ""
 
   # kubecube all images
   images:
@@ -503,7 +521,7 @@ mcp:
   #      cpu: 100m
   #      memory: 128Mi
   sandbox:
-    # Empty allowedRegistries means the handler only allows global.hub.
+    # Empty allowedRegistries allows only the effective platform registry host.
     allowEgress: false
     allowedRegistries: []
     smokeImage: busybox:1.36
@@ -556,15 +574,19 @@ agentenv:
     # domain at it (macOS: /etc/resolver/<baseDomain> with "nameserver <dnsIP>").
     dns:
       enabled: true
-      # Full third-party reference used verbatim, like agentenv.gitImage.
+      # Full third-party reference; global.imageRegistryOverride rewrites its
+      # registry when set.
       image: "docker.io/coredns/coredns:v1.11.1"
-      # Node address clients send DNS queries to. Must be an IP of the node the
-      # pod lands on; pin that node with nodeSelector when the cluster has several.
-      dnsIP: "172.16.233.142"
-      # Address the wildcard record resolves to: the ingress entry users reach.
-      ingressIP: "172.16.233.142"
-      # The pod publishes this port on its node, so one replica may run per node.
+      # Node address clients send DNS queries to. Empty falls back to global.nodeIP;
+      # pin the pod to that node with nodeSelector when the cluster has several.
+      dnsIP: ""
+      # Address the wildcard record resolves to. Empty falls back to global.nodeIP.
+      ingressIP: ""
+      # The pod publishes this port on its node. Set to 0 to disable hostPort.
       hostPort: 53
+      # Use LoadBalancer when remote clients need a stable, externally exposed IP.
+      service:
+        type: ClusterIP
       resources: { }
       nodeSelector: { }
       tolerations:
@@ -581,6 +603,7 @@ agentenv:
       enabled: false
       existingClaim: ""
       storageSize: "10Gi"
+      storageClassName: ""
   # Set true only when upstream LLM providers run on private/loopback endpoints (e.g. local vLLM).
   allowPrivateLLMUpstream: false
   envdImage: ""
@@ -593,14 +616,19 @@ agentenv:
     existingSecret: ""
     bundledPostgresEnable: true
     # Official postgres image (listens on 5432 and honours POSTGRES_* env vars).
-    # Like gitImage and socatImage above, this is a full third-party reference
-    # used verbatim: composing it with global.hub would point at a kubecube
-    # namespace that does not publish postgres. Clear it only to pin a
-    # mirror the cluster can reach.
+    # This is a full third-party reference; global.imageRegistryOverride rewrites
+    # its registry when set.
     image: "docker.io/library/postgres:16-alpine"
     storageSize: "5Gi"
+    storageClassName: ""
     password: "agentenv-db-change-me"
     resources: { }
+    nodeSelector: { }
+    tolerations:
+      - key: node-role.kubernetes.io/master
+        operator: Exists
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
   # 32-byte AES-256-GCM key used to encrypt envd tokens, gateway credentials, and LLM master keys.
   # Empty with a database enabled generates a random key on first install and preserves it through
   # a lookup of the existing Secret on upgrade; set it explicitly (or use agentenv.db.existingSecret)

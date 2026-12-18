@@ -10,6 +10,9 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
+  {{- with (default .Values.global.storageClass .Values.agentenv.pipeline.cache.storageClassName) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   resources:
     requests:
       storage: {{ .Values.agentenv.pipeline.cache.storageSize | quote }}

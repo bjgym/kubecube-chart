@@ -1,0 +1,28 @@
+# Multi-node intranet or air-gapped cluster using a private Harbor mirror.
+global:
+  # Address clients use for NodePorts and preview DNS when no dedicated IP is set.
+  nodeIP: "10.20.0.10"
+  # Keep global scheduling open so platform pods can run on any worker.
+  nodeSelector: { }
+  imageRegistryOverride: "harbor.corp.internal/mirror"
+  imagePullSecrets:
+    - name: harbor-pull-secret
+  storageClass: local-path
+  dependencesEnable:
+    ingressController: "true"
+    localPathStorage: "true"
+    metricServer: "true"
+
+netmgmt:
+  policyProfile: cilium-1.16-standard
+
+agentenv:
+  preview:
+    ingressClass: nginx
+    dns:
+      service:
+        type: ClusterIP
+      hostPort: 53
+      # Pin CoreDNS to the node whose address is global.nodeIP.
+      nodeSelector:
+        kubernetes.io/hostname: node-1

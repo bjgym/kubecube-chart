@@ -24,7 +24,7 @@ spec:
         app: webconsole
     spec:
       serviceAccountName: {{ template "kubecube.serviceAccountName" . }}
-      {{- with .Values.webconsole.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.webconsole.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -32,7 +32,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.webconsole.tolerations}}
+      {{- with (concat (default (list) .Values.webconsole.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -43,7 +43,10 @@ spec:
       containers:
         - env:
             - name: JWT_SECRET
-              value: {{ .Values.webconsole.jwtSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kubecube.jwtSecretName" . }}
+                  key: jwtSecret
             - name: KUBECUBE_SVC
               value: https://kubecube-nodeport:7443
           args:
@@ -57,7 +60,7 @@ spec:
             - --json-encode={{ .Values.webconsole.args.jsonEncode }}
             - --stacktrace-level={{ .Values.webconsole.args.stacktraceLevel }}
           name: kubecube-webconsole
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.webconsole }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.webconsole "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 9081

@@ -1,5 +1,6 @@
 {{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") .Values.agentenv.db.bundledPostgresEnable }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
+{{- $postgresImage := include "kubecube.rewriteImage" (dict "image" (default "docker.io/library/postgres:16-alpine" .Values.agentenv.db.image) "root" .) -}}
 apiVersion: v1
 kind: Service
 metadata:
@@ -35,13 +36,21 @@ spec:
         kubecube.io/app: agentenv-postgres
     spec:
       automountServiceAccountToken: false
+      {{- with (default .Values.global.nodeSelector .Values.agentenv.db.nodeSelector) }}
+      nodeSelector:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (concat (default (list) .Values.agentenv.db.tolerations) (default (list) .Values.global.tolerations)) }}
+      tolerations:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
       {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
         - name: postgres
-          image: {{ default "docker.io/library/postgres:16-alpine" .Values.agentenv.db.image | quote }}
+          image: {{ $postgresImage | quote }}
           imagePullPolicy: IfNotPresent
           {{- with .Values.agentenv.db.resources }}
           resources:
@@ -80,6 +89,9 @@ spec:
         name: data
       spec:
         accessModes: ["ReadWriteOnce"]
+        {{- with (default .Values.global.storageClass .Values.agentenv.db.storageClassName) }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
         resources:
           requests:
             storage: {{ .Values.agentenv.db.storageSize }}

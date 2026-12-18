@@ -25,7 +25,7 @@ spec:
       # be a credential to leak. Its authority is the session token a caller
       # presents, and the platform re-checks it on every tool call.
       automountServiceAccountToken: false
-      {{- with .Values.mcp.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.mcp.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -33,7 +33,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.mcp.tolerations }}
+      {{- with (concat (default (list) .Values.mcp.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -43,7 +43,7 @@ spec:
       {{- end }}
       containers:
         - name: kubecube-mcp
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.mcp }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.mcp "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           resources:
           {{- toYaml .Values.mcp.resources | nindent 12 }}

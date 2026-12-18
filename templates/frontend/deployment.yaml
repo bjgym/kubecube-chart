@@ -23,7 +23,7 @@ spec:
         # setting.
         checksum/nginx-config: {{ include (print $.Template.BasePath "/frontend/nginx-configmap.yaml") . | sha256sum }}
     spec:
-      {{- with .Values.frontend.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.frontend.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -31,7 +31,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.frontend.tolerations}}
+      {{- with (concat (default (list) .Values.frontend.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -41,7 +41,7 @@ spec:
       {{- end }}
       containers:
         - name: nginx
-          image: {{ default (printf "%s/%s/%s" .Values.global.hub.registry .Values.global.hub.project .Values.global.images.frontend) .Values.frontend.image | quote }}
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.frontend "override" .Values.frontend.image "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           resources:
           {{- toYaml .Values.frontend.resources | nindent 12 }}

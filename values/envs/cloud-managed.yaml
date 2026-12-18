@@ -1,0 +1,28 @@
+# Public cloud or managed Kubernetes environment with provider storage and DNS.
+global:
+  # Set to an address reachable by users and preview DNS clients.
+  nodeIP: "203.0.113.10"
+  # Use the StorageClass provisioned by the cloud provider.
+  storageClass: gp3
+  dependencesEnable:
+    ingressController: "false"
+    localPathStorage: "false"
+    metricServer: "false"
+
+frontend:
+  tls:
+    # Provide tls.crt and tls.key in this Secret to terminate browser TLS here.
+    enabled: true
+    secretName: kubecube-console-tls
+
+agentenv:
+  preview:
+    ingressClass: nginx
+    dns:
+      # A cloud LoadBalancer supplies the DNS service address.
+      service:
+        type: LoadBalancer
+      hostPort: 0
+      # Dedicated addresses when the DNS Service and ingress differ.
+      dnsIP: "203.0.113.10"
+      ingressIP: "203.0.113.20"

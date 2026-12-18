@@ -18,7 +18,7 @@ spec:
         app: kubecube
     spec:
       serviceAccountName: {{ template "kubecube.serviceAccountName" . }}
-      {{- with .Values.kubecube.nodeSelector }}
+      {{- with (default .Values.global.nodeSelector .Values.kubecube.nodeSelector) }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -26,7 +26,7 @@ spec:
       affinity:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.kubecube.tolerations}}
+      {{- with (concat (default (list) .Values.kubecube.tolerations) (default (list) .Values.global.tolerations)) }}
       tolerations:
       {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -36,7 +36,7 @@ spec:
       {{- end }}
       containers:
         - name: kubecube
-          image: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.kubecube }}"
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.kubecube "override" "" "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           resources:
           {{- toYaml .Values.kubecube.resources | nindent 12 }}
@@ -69,17 +69,20 @@ spec:
             - name: DOWNLOAD_CHARTS_URL
               value: "{{ .Values.kubecube.env.downloadChartsUrl }}"
             - name: WARDEN_IMAGE
-              value: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.warden }}"
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.warden "override" "" "root" .) | quote }}
             - name: WARDEN_INIT_IMAGE
-              value: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.wardenInit }}"
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.wardenInit "override" "" "root" .) | quote }}
             - name: PIVOT_CUBE_CLUSTER_IP_SVC
               value: {{ .Values.kubecube.env.pivotCubeSvc }}
             - name: PIVOT_CUBE_HOST
               value: "{{ .Values.global.nodeIP }}:30443"
             - name: JWT_SECRET
-              value: {{ .Values.kubecube.env.jwtSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kubecube.jwtSecretName" . }}
+                  key: jwtSecret
             - name: DEPENDENCE_JOB_IMAGE
-              value: "{{ .Values.global.hub.registry }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.dependenceJob }}"
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.dependenceJob "override" "" "root" .) | quote }}
             - name: GIN_MODE
               value: release
             - name: RETAIN_MEMBER_CLUSTER_RESOURCE
@@ -123,11 +126,11 @@ spec:
             # The sandbox the platform builds for a session: which registries a
             # manifest may name, which image a smoke test may run, and whether the
             # sandbox may reach anything beyond DNS. An empty registry list means
-            # the platform's own hub, never "anything".
+            # the platform's effective registry host, never "anything".
             - name: MCP_SANDBOX_ALLOWED_REGISTRIES
-              value: {{ join "," (default (list .Values.global.hub.registry) .Values.mcp.sandbox.allowedRegistries) | quote }}
+              value: {{ join "," (default (list (include "kubecube.effectiveRegistryHost" .)) .Values.mcp.sandbox.allowedRegistries) | quote }}
             - name: MCP_SMOKE_IMAGE
-              value: {{ .Values.mcp.sandbox.smokeImage | quote }}
+              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.mcp.sandbox.smokeImage "root" .) | quote }}
             - name: MCP_SANDBOX_ALLOW_EGRESS
               value: {{ .Values.mcp.sandbox.allowEgress | quote }}
           livenessProbe:

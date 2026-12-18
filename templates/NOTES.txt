@@ -18,7 +18,7 @@ On macOS, add this file once per client (no other software is needed):
 
   /etc/resolver/{{ .Values.agentenv.preview.baseDomain }}
 
-  nameserver {{ .Values.agentenv.preview.dns.dnsIP }}
+  nameserver {{ include "kubecube.agentenvPreviewDNSIP" . }}
 
 Then open any environment under *.{{ .Values.agentenv.preview.baseDomain }} directly.
 {{- end }}
