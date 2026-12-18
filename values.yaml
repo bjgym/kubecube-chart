@@ -188,6 +188,11 @@ kubecube:
     downloadChartsUrl: "https://kubecube.nos-eastchina1.126.net/helm-chart/third/third-charts.tar.gz" # todo: this value can be removed
     pivotCubeSvc: kubecube:7443 # todo: this value can be removed
     jwtSecret: "56F0D8DB90241C6E"
+    # Public MCP endpoint of the optional agent environment component's
+    # group-scoped surface, advertised by the agent_environment session tool.
+    # Empty derives from agentenv.publicBaseURL or the console OAuth host plus
+    # /api/v1/agentenv/mcp/group.
+    agentenvGroupMCPURL: ""
     retainMemberClusterResource: "true"
     # Whether the pivot installs its member-side resources into a cluster it is
     # asked to onboard, or leaves that to the cluster.

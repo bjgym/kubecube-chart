@@ -98,6 +98,20 @@ spec:
                   key: {{ required "mcp.tokenSecret.key must name the token key inside that Secret" .Values.mcp.tokenSecret.key }}
             - name: MCP_DEFAULT_SESSION_TTL_SECONDS
               value: {{ .Values.mcp.args.defaultSessionTTLSeconds | int64 | quote }}
+            {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true" }}
+            {{- $agentenvMCP := .Values.kubecube.env.agentenvGroupMCPURL }}
+            {{- if not $agentenvMCP }}
+            {{- if .Values.agentenv.publicBaseURL }}
+            {{- $agentenvMCP = printf "%s/api/v1/agentenv/mcp/group" (trimSuffix "/" .Values.agentenv.publicBaseURL) }}
+            {{- else if .Values.kubecube.authConfig.global.host }}
+            {{- $agentenvMCP = printf "%s/api/v1/agentenv/mcp/group" (trimSuffix "/" .Values.kubecube.authConfig.global.host) }}
+            {{- end }}
+            {{- end }}
+            {{- if $agentenvMCP }}
+            - name: AGENTENV_GROUP_MCP_URL
+              value: {{ $agentenvMCP | quote }}
+            {{- end }}
+            {{- end }}
             - name: MCP_PERMISSION_MAX_GRANTS
               value: {{ .Values.mcp.permission.maxGrantsPerSession | int64 | quote }}
             - name: MCP_PERMISSION_MAX_NAMESPACES

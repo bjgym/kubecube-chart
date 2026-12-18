@@ -2,6 +2,7 @@
 
 ## Feature
 - note in `mcp.args.defaultSessionTTLSeconds` that the platform ceiling is now 24 hours (unless the group object sets a smaller `maxSessionTTL`), while an AI working environment can request an effectively unlimited lifetime through its own API
+- carry the `agent_environment` tool in the app-group CRDs so an AI session can be granted its resource group's isolated agent environment, and add the optional `kubecube.env.agentenvGroupMCPURL` value (default derived from `agentenv.publicBaseURL` or the console OAuth host plus `/api/v1/agentenv/mcp/group`) for the endpoint the cube agent surface advertises
 - add the `resourcegroups.ai` catalogue item (`resourcegroups/ai`) and grant it
   to the built-in platform, tenant and project administrator roles so the
   console's one-action AI working environment can open preset-bounded sessions
