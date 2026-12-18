@@ -477,7 +477,9 @@ mcp:
     rateLimitRps: 5
     rateLimitBurst: 10
     # cube-side default session lifetime, in seconds, when the group does not
-    # ask for less. The hard ceiling is 8h and comes from the group object.
+    # ask for less. The hard ceiling is 24h unless the group object sets a
+    # smaller maxSessionTTL; an AI working environment can additionally request
+    # an effectively unlimited lifetime through its own API.
     defaultSessionTTLSeconds: 7200
   # The signing key the chart creates when it is missing (lookup keeps an
   # existing value across upgrades). Both cube and kubecube-mcp read the same
