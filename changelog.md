@@ -1,6 +1,13 @@
 # v1.8.3
 
 ## Feature
+- validate modification requests and their restrictive approval policies at
+  admission, and wire both validating webhooks through the chart webhook
+  configuration
+- grant the cube service account full access to
+  `modificationrequests` (including its status subresource) and
+  `modificationapprovalpolicies`, so human decisions and the lease/deadline
+  reconciler can record their results
 - ship the `modificationapprovalpolicies.app.kubecube.io` and
   `modificationrequests.app.kubecube.io` CRDs so atomic, content-bound agent
   modification requests and their restrictive approval policies can be stored

@@ -233,5 +233,49 @@ webhooks:
         resources:
           - changerequests
     sideEffects: None
+  - admissionReviewVersions:
+      - v1
+    clientConfig:
+      {{- include "kubecube.webhook.caBundle" . | nindent 6 }}
+      service:
+        name: kubecube
+        namespace: {{ template "kubecube.namespace" . }}
+        port: {{ .Values.kubecube.args.webhookServerPort }}
+        path: /validate-app-kubecube-io-v1-modificationrequest
+    failurePolicy: Fail
+    name: vmodificationrequest.app.kubecube.io
+    rules:
+      - apiGroups:
+          - app.kubecube.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - modificationrequests
+    sideEffects: None
+  - admissionReviewVersions:
+      - v1
+    clientConfig:
+      {{- include "kubecube.webhook.caBundle" . | nindent 6 }}
+      service:
+        name: kubecube
+        namespace: {{ template "kubecube.namespace" . }}
+        port: {{ .Values.kubecube.args.webhookServerPort }}
+        path: /validate-app-kubecube-io-v1-modificationapprovalpolicy
+    failurePolicy: Fail
+    name: vmodificationapprovalpolicy.app.kubecube.io
+    rules:
+      - apiGroups:
+          - app.kubecube.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - modificationapprovalpolicies
+    sideEffects: None
 ---
 {{- end -}}
