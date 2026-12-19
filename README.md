@@ -331,6 +331,29 @@ advertised by the session's `agent_environment` tool; empty derives it from
 `agentenv.publicBaseURL` or the console OAuth host plus
 `/api/v1/agentenv/mcp/group` when the agentenv component is enabled.
 
+## Modification approval
+
+The chart carries the two `app.kubecube.io/v1` types behind human-approved AI
+modifications — `ModificationRequest` and `ModificationApprovalPolicy` — in
+`crds/`, and the pre-upgrade CRD hook applies them when an existing release is
+re-applied. Two validating webhooks, `vmodificationrequest.app.kubecube.io` and
+`vmodificationapprovalpolicy.app.kubecube.io`, enforce the closed request
+schema, target/argument binding and policy shape at admission; both use
+`failurePolicy: Fail`. The cube ClusterRole grants the service account access
+to both resources and status updates on `modificationrequests`, so human
+decisions, the deadline/lease controller and policy management can record
+their results.
+
+The console exposes the owner and target-authority queues, policy settings and
+the read-only technical snapshot at
+`/control/agent?tab=approvals&approval=modification` when the MCP feature is
+enabled. A sandbox session submits a typed request through the MCP endpoint
+(`global.componentsEnable.mcp=true`); no request writes a member cluster
+without a human approval. The feature adds no chart values: policies are
+cluster objects in the release namespace (`kubecube-system` in the default
+install), managed through the console or
+`/api/v1/cube/modificationapprovalpolicies`.
+
 ## Enabling the MCP endpoint
 
 The MCP component is off by default (`global.componentsEnable.mcp: "false"`). It
