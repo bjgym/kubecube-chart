@@ -1,6 +1,10 @@
 # v1.8.3
 
 ## Feature
+- ship the `modificationapprovalpolicies.app.kubecube.io` and
+  `modificationrequests.app.kubecube.io` CRDs so atomic, content-bound agent
+  modification requests and their restrictive approval policies can be stored
+  without a release upgrade recreating an existing definition from scratch
 - note in `mcp.args.defaultSessionTTLSeconds` that the platform ceiling is now 24 hours (unless the group object sets a smaller `maxSessionTTL`), while an AI working environment can request an effectively unlimited lifetime through its own API
 - carry the `agent_environment` tool in the app-group CRDs so an AI session can be granted its resource group's isolated agent environment, and add the optional `kubecube.env.agentenvGroupMCPURL` value (default derived from `agentenv.publicBaseURL` or the console OAuth host plus `/api/v1/agentenv/mcp/group`) for the endpoint the cube agent surface advertises
 - add the layered values layout under `values/`: role profiles in
