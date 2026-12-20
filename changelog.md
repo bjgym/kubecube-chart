@@ -1,6 +1,16 @@
 # v1.8.3
 
 ## Feature
+- put modification approval policies on a session scope: each `AgentSession`
+  owner can configure that session's default action, timeout, allowed request
+  tools and declared group members that are default-approved for selected
+  tools (`spec.sessionRef`, `spec.defaultApprovedMembers`); the CRD schema and
+  validating webhook enforce the session-only default-approval shape, while
+  tenant/project/platform policies remain administrator guardrails
+- let the session-policy default approval skip human consent and authority
+  approval: matching requests start with the single execution claim, execute
+  once as the session owner with the owner's live member RBAC checked at grant
+  and execution time, and report the standing policy in status and audit
 - validate modification requests and their restrictive approval policies at
   admission, and wire both validating webhooks through the chart webhook
   configuration

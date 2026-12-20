@@ -344,14 +344,28 @@ to both resources and status updates on `modificationrequests`, so human
 decisions, the deadline/lease controller and policy management can record
 their results.
 
-The console exposes the owner and target-authority queues, policy settings and
-the read-only technical snapshot at
-`/control/agent?tab=approvals&approval=modification` when the MCP feature is
-enabled. A sandbox session submits a typed request through the MCP endpoint
-(`global.componentsEnable.mcp=true`); no request writes a member cluster
-without a human approval. The feature adds no chart values: policies are
-cluster objects in the release namespace (`kubecube-system` in the default
-install), managed through the console or
+A policy is either a **session policy** or an administrator guardrail. A
+session policy belongs to one `AgentSession` (`spec.sessionRef`, including its
+UID) and is managed by that session's owner: it can set the default action,
+decision timeout and allowed request tools, and it alone may list
+`spec.defaultApprovedMembers` — declared group members with the request tools
+for which that owner pre-approves them. A request matching such an entry (same
+member UID and tool, still a declared group member, owner still holding live
+member RBAC) skips owner consent and authority approval, executes once as the
+session owner and is recorded in the request and audit trail; any applicable
+`Reject` policy or disallowed tool still wins. Tenant, project and platform
+scopes are administrator guardrails and cannot carry default-approved members.
+
+The console exposes the owner and target-authority queues and the read-only
+technical snapshot at
+`/control/agent?tab=approvals&approval=modification`, and per-session
+`审批策略` on the session row inside a resource group. Administrator guardrails
+live in the manager-only `策略` tab. A sandbox session submits a typed request
+through the MCP endpoint (`global.componentsEnable.mcp=true`); a request writes
+a member cluster only through a human approval or an explicit owner
+pre-approval for a declared group member. The feature adds no chart values:
+policies are cluster objects in the release namespace (`kubecube-system` in
+the default install), managed through the console or
 `/api/v1/cube/modificationapprovalpolicies`.
 
 ## Enabling the MCP endpoint
@@ -379,4 +393,3 @@ Before turning it on:
 Turning it off again leaves the Secret and the RBAC in place; the Deployment,
 Service and NetworkPolicy are removed, and the nginx route disappears with the
 switch.
-
