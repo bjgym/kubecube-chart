@@ -1550,6 +1550,151 @@ spec:
                 - readonly
                 - sandbox
                 type: string
+              modificationApproval:
+                description: 'ModificationApproval is the owner''s standing modification-approval
+                  policy for this session. It is part of the session: creating the
+                  session may configure it, cloning or rebuilding a session copies
+                  it by default, and deleting the session removes it. Only this policy
+                  may list default-approved members; administrator guardrails still
+                  take precedence.'
+                properties:
+                  allowedTools:
+                    description: AllowedTools intersects the request-tool catalogue
+                      for this session's covered requests. An empty list means no
+                      additional restriction.
+                    items:
+                      description: "ToolName is one MCP tool a session may be granted.
+                        \n The list is the whole catalogue: a tool a session asks
+                        for but this enum does not carry would be refused by the API
+                        server rather than by the code that checks it, which is the
+                        failure worth avoiding. The names are grouped the way the
+                        authorization rules read them — session control, group reads,
+                        sandbox writes, submission — because a session's allowlist
+                        is a subset of this one list whatever class each name belongs
+                        to."
+                      enum:
+                      - list_group_resources
+                      - list_permissions
+                      - describe_group
+                      - request_permission
+                      - get_request
+                      - list_requests
+                      - await_request
+                      - cancel_request
+                      - get_resource
+                      - list_resources
+                      - get_events
+                      - get_logs
+                      - render_member
+                      - validate_change
+                      - list_chart_versions
+                      - resource_apply
+                      - resource_delete
+                      - pod_exec
+                      - sandbox_apply
+                      - sandbox_rollback
+                      - run_smoke_test
+                      - destroy_sandbox
+                      - propose_change
+                      - request_scale_workload
+                      - request_set_container_image
+                      - request_restart_workload
+                      - request_delete_workload
+                      - agent_environment
+                      type: string
+                    type: array
+                  decisionTimeout:
+                    description: DecisionTimeout shortens the absolute decision deadline
+                      for covered requests. It can never lengthen the platform maximum.
+                    type: string
+                  defaultAction:
+                    description: DefaultAction is Manual or Reject. An omitted value
+                      is treated as Manual, which already denies by inaction.
+                    enum:
+                    - Manual
+                    - Reject
+                    type: string
+                  defaultApprovedMembers:
+                    description: DefaultApprovedMembers are declared group members
+                      whose matching modification requests skip human approval and
+                      execute once as the session owner. A policy with DefaultAction
+                      Reject cannot also list them.
+                    items:
+                      description: ModificationDefaultApproval is one declared group
+                        member an owner has pre-approved for specific modification
+                        tools in one session. The UID binds the approval to the object
+                        instance; a replacement object needs a new grant.
+                      properties:
+                        cluster:
+                          description: Cluster is the member cluster the target lives
+                            in.
+                          type: string
+                        kind:
+                          description: Kind is the target's workload kind.
+                          type: string
+                        name:
+                          description: Name is the target's name.
+                          type: string
+                        namespace:
+                          description: Namespace is the target's namespace.
+                          type: string
+                        tools:
+                          description: Tools are the request-only modification tools
+                            this member is default-approved for.
+                          items:
+                            description: "ToolName is one MCP tool a session may be
+                              granted. \n The list is the whole catalogue: a tool
+                              a session asks for but this enum does not carry would
+                              be refused by the API server rather than by the code
+                              that checks it, which is the failure worth avoiding.
+                              The names are grouped the way the authorization rules
+                              read them — session control, group reads, sandbox writes,
+                              submission — because a session's allowlist is a subset
+                              of this one list whatever class each name belongs to."
+                            enum:
+                            - list_group_resources
+                            - list_permissions
+                            - describe_group
+                            - request_permission
+                            - get_request
+                            - list_requests
+                            - await_request
+                            - cancel_request
+                            - get_resource
+                            - list_resources
+                            - get_events
+                            - get_logs
+                            - render_member
+                            - validate_change
+                            - list_chart_versions
+                            - resource_apply
+                            - resource_delete
+                            - pod_exec
+                            - sandbox_apply
+                            - sandbox_rollback
+                            - run_smoke_test
+                            - destroy_sandbox
+                            - propose_change
+                            - request_scale_workload
+                            - request_set_container_image
+                            - request_restart_workload
+                            - request_delete_workload
+                            - agent_environment
+                            type: string
+                          type: array
+                        uid:
+                          description: UID is the target object's UID.
+                          type: string
+                      required:
+                      - cluster
+                      - kind
+                      - name
+                      - namespace
+                      - tools
+                      - uid
+                      type: object
+                    type: array
+                type: object
               owner:
                 description: SessionOwner is who authorized the session and which
                   client holds it. Every action a session takes traces back to the
@@ -2224,11 +2369,11 @@ spec:
           metadata:
             type: object
           spec:
-            description: 'ModificationApprovalPolicySpec is a standing policy for
-              modification requests. Administrator policies only restrict; applicable
-              policies combine conservatively: Reject wins, allowed tools intersect
-              and the shortest timeout wins. A session policy can additionally pre-approve
-              selected declared group members for selected request tools.'
+            description: 'ModificationApprovalPolicySpec is an administrator guardrail
+              for modification requests. Guardrails only restrict; applicable policies
+              combine conservatively: Reject wins, allowed tools intersect and the
+              shortest timeout wins. They cannot pre-approve members or override a
+              session''s embedded policy in the permissive direction.'
             properties:
               allowedTools:
                 description: AllowedTools intersects the request-tool catalogue for
@@ -2286,120 +2431,16 @@ spec:
                 - Manual
                 - Reject
                 type: string
-              defaultApprovedMembers:
-                description: DefaultApprovedMembers are declared group members whose
-                  matching modification requests skip human approval and execute once
-                  as the session owner. Only a session policy may carry them, and
-                  a policy with DefaultAction Reject cannot also list default-approved
-                  members.
-                items:
-                  description: ModificationDefaultApproval is one declared group member
-                    an owner has pre-approved for specific modification tools in one
-                    session. The UID binds the approval to the object instance; a
-                    replacement object needs a new grant.
-                  properties:
-                    cluster:
-                      description: Cluster is the member cluster the target lives
-                        in.
-                      type: string
-                    kind:
-                      description: Kind is the target's workload kind.
-                      type: string
-                    name:
-                      description: Name is the target's name.
-                      type: string
-                    namespace:
-                      description: Namespace is the target's namespace.
-                      type: string
-                    tools:
-                      description: Tools are the request-only modification tools this
-                        member is default-approved for.
-                      items:
-                        description: "ToolName is one MCP tool a session may be granted.
-                          \n The list is the whole catalogue: a tool a session asks
-                          for but this enum does not carry would be refused by the
-                          API server rather than by the code that checks it, which
-                          is the failure worth avoiding. The names are grouped the
-                          way the authorization rules read them — session control,
-                          group reads, sandbox writes, submission — because a session's
-                          allowlist is a subset of this one list whatever class each
-                          name belongs to."
-                        enum:
-                        - list_group_resources
-                        - list_permissions
-                        - describe_group
-                        - request_permission
-                        - get_request
-                        - list_requests
-                        - await_request
-                        - cancel_request
-                        - get_resource
-                        - list_resources
-                        - get_events
-                        - get_logs
-                        - render_member
-                        - validate_change
-                        - list_chart_versions
-                        - resource_apply
-                        - resource_delete
-                        - pod_exec
-                        - sandbox_apply
-                        - sandbox_rollback
-                        - run_smoke_test
-                        - destroy_sandbox
-                        - propose_change
-                        - request_scale_workload
-                        - request_set_container_image
-                        - request_restart_workload
-                        - request_delete_workload
-                        - agent_environment
-                        type: string
-                      type: array
-                    uid:
-                      description: UID is the target object's UID.
-                      type: string
-                  required:
-                  - cluster
-                  - kind
-                  - name
-                  - namespace
-                  - tools
-                  - uid
-                  type: object
-                type: array
-              owner:
-                description: Owner is the session owner when Scope is session.
-                type: string
               project:
                 description: Project is the project name governed when Scope is project.
                 type: string
               scope:
                 description: Scope is the level at which this policy applies.
                 enum:
-                - session
                 - tenant
                 - project
                 - platform
                 type: string
-              sessionRef:
-                description: SessionRef names the AgentSession this policy belongs
-                  to when Scope is session. The UID binds it to that instance, not
-                  to a recreated name.
-                properties:
-                  name:
-                    description: Name of the object.
-                    type: string
-                  namespace:
-                    description: Namespace the object lives in.
-                    type: string
-                  uid:
-                    description: UID of the object.
-                    type: string
-                required:
-                - name
-                - namespace
-                - uid
-                type: object
               tenant:
                 description: Tenant is the tenant name governed when Scope is tenant.
                 type: string
@@ -2806,7 +2847,7 @@ spec:
                 format: date-time
                 type: string
               defaultApproval:
-                description: 'DefaultApproval records a session-policy pre-approval.
+                description: 'DefaultApproval records an embedded session-policy pre-approval.
                   It replaces the owner consent and authority ledger: the request
                   starts with its single execution claim and is executed as the owner.
                   It is never set together with Consent or Approvals.'
@@ -2827,7 +2868,9 @@ spec:
                       approval and executes the one member write.
                     type: string
                   policy:
-                    description: Policy is the session policy that supplied the pre-approval.
+                    description: Policy names the AgentSession whose spec.modificationApproval
+                      supplied the pre-approval. There is no standalone session policy
+                      object.
                     properties:
                       name:
                         description: Name of the object.
@@ -2958,9 +3001,10 @@ spec:
                 - Unknown
                 type: string
               policies:
-                description: Policies names the approval policies that constrained
-                  this request at creation. Empty means only the platform defaults
-                  applied.
+                description: 'Policies names the approval policies that constrained
+                  this request at creation: the requesting AgentSession when it carried
+                  a policy, plus the applicable administrator guardrails. Empty means
+                  only platform defaults and the session''s own defaults applied.'
                 items:
                   description: "ObjectRef identifies one object by the only identity
                     that cannot be reused. \n A name can be deleted and created again,
@@ -2986,8 +3030,9 @@ spec:
                 type: array
               rejectedByPolicy:
                 description: RejectedByPolicy names the policy whose defaultAction
-                  rejected this request. It is set only when a policy, rather than
-                  a person, rejected it.
+                  rejected this request (a session's embedded policy or an administrator
+                  guardrail). It is set only when a policy, rather than a person,
+                  rejected it.
                 properties:
                   name:
                     description: Name of the object.

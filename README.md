@@ -333,40 +333,49 @@ advertised by the session's `agent_environment` tool; empty derives it from
 
 ## Modification approval
 
-The chart carries the two `app.kubecube.io/v1` types behind human-approved AI
-modifications — `ModificationRequest` and `ModificationApprovalPolicy` — in
-`crds/`, and the pre-upgrade CRD hook applies them when an existing release is
-re-applied. Two validating webhooks, `vmodificationrequest.app.kubecube.io` and
+The chart carries the two `app.kubecube.io/v1` types behind human-authorized AI
+modifications — `ModificationRequest` and `ModificationApprovalPolicy` — plus the
+`AgentSession` schema that carries the per-session policy, in `crds/`; the
+pre-upgrade CRD hook applies them when an existing release is re-applied. Two
+validating webhooks, `vmodificationrequest.app.kubecube.io` and
 `vmodificationapprovalpolicy.app.kubecube.io`, enforce the closed request
-schema, target/argument binding and policy shape at admission; both use
-`failurePolicy: Fail`. The cube ClusterRole grants the service account access
-to both resources and status updates on `modificationrequests`, so human
-decisions, the deadline/lease controller and policy management can record
-their results.
+schema, target/argument binding and policy shape at admission; the agent-session
+webhook validates the embedded policy shape, and all use `failurePolicy: Fail`.
+The cube ClusterRole grants the service account access to both resources and
+status updates on `modificationrequests`, so human decisions, the deadline/lease
+controller and policy management can record their results.
 
-A policy is either a **session policy** or an administrator guardrail. A
-session policy belongs to one `AgentSession` (`spec.sessionRef`, including its
-UID) and is managed by that session's owner: it can set the default action,
-decision timeout and allowed request tools, and it alone may list
-`spec.defaultApprovedMembers` — declared group members with the request tools
-for which that owner pre-approves them. A request matching such an entry (same
-member UID and tool, still a declared group member, owner still holding live
-member RBAC) skips owner consent and authority approval, executes once as the
-session owner and is recorded in the request and audit trail; any applicable
-`Reject` policy or disallowed tool still wins. Tenant, project and platform
-scopes are administrator guardrails and cannot carry default-approved members.
+A **session policy** is part of the `AgentSession` itself
+(`spec.modificationApproval`): its owner may set the default action, decision
+timeout, allowed request tools and `defaultApprovedMembers` — declared group
+members with the request tools for which that owner pre-approves them. Creating
+a session may configure it; the session policy endpoint edits or clears it; a
+clone copies it to a new-name session; rebuilding a terminal same-name session
+(`recreate: true`) replaces the old record and inherits its policy by default.
+Revoking a session leaves its policy inert on the retained record, and deleting
+the session removes it. A request matching such an entry (same member UID and
+tool, still a declared group member, owner still holding live member RBAC) skips
+owner consent and authority approval, executes once as the session owner and is
+recorded in the request and audit trail; `status.defaultApproval.policy` names
+the session carrying the policy. Any applicable `Reject` or disallowed tool
+still wins. `ModificationApprovalPolicy` objects are administrator guardrails
+only (`tenant`, `project`, `platform`); they cannot carry default-approved
+members and reject session scope.
 
 The console exposes the owner and target-authority queues and the read-only
 technical snapshot at
-`/control/agent?tab=approvals&approval=modification`, and per-session
-`审批策略` on the session row inside a resource group. Administrator guardrails
-live in the manager-only `策略` tab. A sandbox session submits a typed request
-through the MCP endpoint (`global.componentsEnable.mcp=true`); a request writes
-a member cluster only through a human approval or an explicit owner
-pre-approval for a declared group member. The feature adds no chart values:
-policies are cluster objects in the release namespace (`kubecube-system` in
-the default install), managed through the console or
-`/api/v1/cube/modificationapprovalpolicies`.
+`/control/agent?tab=approvals&approval=modification`; per-session `审批策略`,
+`克隆会话` and (for terminal sessions) `重建会话` live on the session row inside
+a resource group, and the create dialog can configure or inherit a policy.
+Administrator guardrails live in the manager-only `策略` tab. A sandbox session
+submits a typed request through the MCP endpoint
+(`global.componentsEnable.mcp=true`); a request writes a member cluster only
+through a human approval or an explicit owner pre-approval for a declared group
+member. The feature adds no chart values: guardrail policies are cluster objects
+in the release namespace (`kubecube-system` in the default install), managed
+through the console or `/api/v1/cube/modificationapprovalpolicies`; session
+policies live on their `AgentSession` and are managed through
+`/api/v1/cube/agentsessions/:namespace/:name/modification-approval`.
 
 ## Enabling the MCP endpoint
 

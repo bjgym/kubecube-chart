@@ -1,16 +1,22 @@
 # v1.8.3
 
 ## Feature
-- put modification approval policies on a session scope: each `AgentSession`
-  owner can configure that session's default action, timeout, allowed request
-  tools and declared group members that are default-approved for selected
-  tools (`spec.sessionRef`, `spec.defaultApprovedMembers`); the CRD schema and
-  validating webhook enforce the session-only default-approval shape, while
-  tenant/project/platform policies remain administrator guardrails
-- let the session-policy default approval skip human consent and authority
-  approval: matching requests start with the single execution claim, execute
-  once as the session owner with the owner's live member RBAC checked at grant
-  and execution time, and report the standing policy in status and audit
+- embed the session's modification-approval policy in the `AgentSession`
+  itself (`spec.modificationApproval`): default action, timeout, allowed request
+  tools and default-approved declared group members with tools; the session
+  owner may configure it at creation or through the session policy endpoint,
+  clearing it removes the policy, and it travels with the session (revoke keeps
+  it inert; deleting the session removes it). Creating a terminal same-name
+  session with `recreate: true` replaces the old record and inherits the old
+  policy by default; cloning copies it to a new-name session. Tenant, project
+  and platform `ModificationApprovalPolicy` objects are administrator guardrails
+  only and reject session scope or default-approved members
+- let the embedded session-policy default approval skip human consent and
+  authority approval: matching requests start with the single execution claim,
+  execute once as the session owner with the owner's live member RBAC checked at
+  save and execution time, and record the session reference (not a standalone
+  policy object) in `status.defaultApproval.policy`, `status.policies` and audit
+  (`AgentSession.Create/Update/DeleteModificationApproval`, `AgentSession.Rebuild`)
 - validate modification requests and their restrictive approval policies at
   admission, and wire both validating webhooks through the chart webhook
   configuration
