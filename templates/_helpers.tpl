@@ -165,10 +165,11 @@ caBundle: {{ required "global.certs.custom.caCrt must be set when global.certs.m
 {{/*
 The cube endpoint netmgmt talks to. An empty netmgmt.cubeURL means the cube
 Service of the release namespace on its secure port; the process always speaks
-verified HTTPS to cube and has no plaintext fallback.
+verified HTTPS to cube and has no plaintext fallback. The default ends in a
+dot so a resolver search suffix cannot rewrite the cluster FQDN.
 */}}
 {{- define "kubecube.netmgmtCubeURL" -}}
-{{- default (printf "https://kubecube.%s.svc.cluster.local:%v" (include "kubecube.namespace" .) .Values.kubecube.args.securePort) .Values.netmgmt.cubeURL -}}
+{{- default (printf "https://kubecube.%s.svc.cluster.local.:%v" (include "kubecube.namespace" .) .Values.kubecube.args.securePort) .Values.netmgmt.cubeURL -}}
 {{- end -}}
 
 {{/*
@@ -183,7 +184,8 @@ name, and cube's auto-generated certificate is issued for
 {{- else -}}
 {{- $url := include "kubecube.netmgmtCubeURL" . | trim -}}
 {{- $host := regexReplaceAll "^[a-zA-Z][a-zA-Z0-9+.-]*://" $url "" -}}
-{{- regexReplaceAll "[:/].*$" $host "" -}}
+{{- $host = regexReplaceAll "[:/].*$" $host "" -}}
+{{- trimSuffix "." $host -}}
 {{- end -}}
 {{- end -}}
 

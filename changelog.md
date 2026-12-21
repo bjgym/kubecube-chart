@@ -170,6 +170,8 @@
   with `subPath` and would otherwise never reach a running pod
 
 ## BugFix
+- give the netmgmt Cube URL a trailing dot and strip it from the TLS server name, so a
+  pod resolver search suffix cannot rewrite the internal FQDN to a proxy IP
 - clean up the pre-upgrade Job and its ConfigMap before recreating them, so a
   failed or timed-out upgrade can be retried
 - route the preview DNS templates through `kubecube.valueEnabled`, so boolean
