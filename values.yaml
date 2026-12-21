@@ -112,8 +112,8 @@ global:
 
   # kubecube hub config
   hub:
-    registry: docker.io
-    project: kubecube
+    registry: docker-hub.gitee.work
+    project: gitee-test
     username: kubecube
     password: XXX
     email: kubecube@163.com
@@ -121,18 +121,18 @@ global:
   # Registry/repository mirror prefix applied to every chart image.
   imageRegistryOverride: ""
 
-  # kubecube all images
+  # Bare names use the hub. Images outside the build manifest retain their upstream registry.
   images:
     frontend: frontend:v1.3.0-multi
-    kubecube: cube:v1.8.2
-    warden: warden:v1.8.2
+    kubecube: docker.io/kubecube/cube:v1.8.2
+    warden: docker.io/kubecube/warden:v1.8.2
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
     audit: audit:v1.2.0
     webconsole: webconsole:v1.3.0
     cloudshell: cloudshell:v1.2.6
-    netmgmt: netmgmt:v0.1.0
-    mcp: mcp:v0.1.0
+    netmgmt: docker.io/kubecube/netmgmt:v0.1.0
+    mcp: docker.io/kubecube/mcp:v0.1.0
     agentenv: agentenv:v0.1.0
     envd: agentenv-envd:v0.1.0
     agentenvBrowser: agentenv-browser:v0.1.0
@@ -140,6 +140,13 @@ global:
     agentenvRuntimeJava: agentenv-runtime-java:v0.1.0
     agentenvRuntimeGo: agentenv-runtime-go:v0.1.0
     agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.0
+    agentenvPostgres: postgres:16-alpine
+    agentenvCoreDNS: coredns:v1.11.1
+    agentenvGit: git:2.45.2
+    agentenvSocat: socat:latest
+    pipelineScript: alpine:3.20
+    pipelineBuilder: executor:v1.23.2-debug
+    mcpSmoke: busybox:1.36
     ingressController: ingress-nginx-controller:v1.2.0
     ingressControllerJob: ingress-nginx-kube-webhook-certgen:v1.1.1
     localPathStorageProvisioner: rancher-local-path-provisioner:v0.0.19-m
@@ -377,11 +384,8 @@ webconsole:
   jwtSecret: 56F0D8DB90241C6E
 
 cloudshell:
-  # cloudshell/deployment.yaml
-  # Full image reference override. This fork publishes the multi-arch CloudShell
-  # image from kubecube-webconsole to GitHub Container Registry; an empty value
-  # falls back to global.hub.registry/global.hub.project/global.images.cloudshell.
-  image: "ghcr.io/bjgym/kubecube-cloudshell:sha-3e33370a99420a14b66d81824f8c0372c9ec2b91"
+  # Optional full image reference. Empty uses global.images.cloudshell.
+  image: ""
   replicas: 1
   resources: { }
     # If you do want to specify resources, uncomment the following
@@ -401,13 +405,8 @@ cloudshell:
       operator: Exists
 
 frontend:
-  # frontend/deployment.yaml
-  # The image defaults to global.hub.registry/global.hub.project/global.images.frontend.
-  # This fork publishes the Vue 3 console to GitHub Container Registry because the
-  # Docker Hub `kubecube/frontend` repository is not writable from this workspace.
-  # Pin a `sha-<commit>` tag for a release; `latest` is rebuilt on every push.
-  image: "ghcr.io/bjgym/kubecube-front:sha-f1f4be1c00056e902eab2fa06f206795f0603909"
-  # The pull policy is fixed to IfNotPresent, as for every other component.
+  # Optional full image reference. Empty uses global.images.frontend.
+  image: ""
   replicas: 1
   # Browser TLS terminates at this nginx. The HTTP NodePort 30080 exists for
   # development and experiments only; a production install must set enabled.
@@ -442,8 +441,7 @@ frontend:
 # credential and has no Kubernetes API access of its own.
 netmgmt:
   # netmgmt/deployment.yaml
-  # Full image reference override, e.g. a locally loaded build. Empty falls back
-  # to global.hub.registry/global.hub.project/global.images.netmgmt.
+  # Optional full image reference. Empty uses global.images.netmgmt.
   image: ""
   replicaCount: 1
   # Empty renders https://kubecube.<namespace>.svc.cluster.local:<cube secure
@@ -532,7 +530,7 @@ mcp:
     # Empty allowedRegistries allows only the effective platform registry host.
     allowEgress: false
     allowedRegistries: []
-    smokeImage: busybox:1.36
+    smokeImage: ""
     defaultQuotaCap: {}
   permission:
     maxGrantsPerSession: 32
@@ -582,9 +580,7 @@ agentenv:
     # domain at it (macOS: /etc/resolver/<baseDomain> with "nameserver <dnsIP>").
     dns:
       enabled: true
-      # Full third-party reference; global.imageRegistryOverride rewrites its
-      # registry when set.
-      image: "docker.io/coredns/coredns:v1.11.1"
+      image: ""
       # Node address clients send DNS queries to. Empty falls back to global.nodeIP;
       # pin the pod to that node with nodeSelector when the cluster has several.
       dnsIP: ""
@@ -605,8 +601,8 @@ agentenv:
   # Native application pipeline defaults. The cache PVC is created in the agentenv namespace
   # and mounted by build Jobs when enabled; set existingClaim to reuse an existing claim.
   pipeline:
-    builderImage: "gcr.io/kaniko-project/executor:v1.23.2-debug"
-    scriptImage: "docker.io/library/alpine:3.20"
+    builderImage: ""
+    scriptImage: ""
     cache:
       enabled: false
       existingClaim: ""
@@ -616,17 +612,15 @@ agentenv:
   allowPrivateLLMUpstream: false
   envdImage: ""
   browserImage: ""
-  gitImage: "docker.io/alpine/git:2.45.2"
-  socatImage: "docker.io/alpine/socat:latest"
+  gitImage: ""
+  socatImage: ""
   db:
     driver: "postgres"
     dsn: ""
     existingSecret: ""
     bundledPostgresEnable: true
     # Official postgres image (listens on 5432 and honours POSTGRES_* env vars).
-    # This is a full third-party reference; global.imageRegistryOverride rewrites
-    # its registry when set.
-    image: "docker.io/library/postgres:16-alpine"
+    image: ""
     storageSize: "5Gi"
     storageClassName: ""
     password: "agentenv-db-change-me"

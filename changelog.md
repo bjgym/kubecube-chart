@@ -187,6 +187,7 @@
   built-in registry so an online member needs no hand-edited `install.conf`
 - give the netmgmt Cube URL a trailing dot and strip it from the TLS server name, so a
   pod resolver search suffix cannot rewrite the internal FQDN to a proxy IP
+- use `docker-hub.gitee.work/gitee-test` for the 27 manifest images, including the local-path helper and MCP smoke images. Before upgrading, mirror the updated `images.list`, review full image overrides and the sandbox registry allowlist, then check `helm template` with your environment values
 - clean up the pre-upgrade Job and its ConfigMap before recreating them, so a
   failed or timed-out upgrade can be retried
 - route the preview DNS templates through `kubecube.valueEnabled`, so boolean

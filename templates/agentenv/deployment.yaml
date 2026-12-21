@@ -97,16 +97,18 @@ spec:
             - name: KUBECUBE_MCP_URL
               value: {{ $mcpURL | quote }}
             {{- end }}
+            - name: AGENTENV_RUNTIME_IMAGE
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvRuntimeUbuntu "override" "" "root" .) | quote }}
             - name: ENVD_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.envd "override" .Values.agentenv.envdImage "root" .) | quote }}
             - name: BROWSER_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvBrowser "override" .Values.agentenv.browserImage "root" .) | quote }}
             - name: GIT_IMAGE
-              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.gitImage "root" .) | quote }}
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvGit "override" .Values.agentenv.gitImage "root" .) | quote }}
             - name: PIPELINE_BUILDER_IMAGE
-              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.pipeline.builderImage "root" .) | quote }}
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.pipelineBuilder "override" .Values.agentenv.pipeline.builderImage "root" .) | quote }}
             - name: PIPELINE_SCRIPT_IMAGE
-              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.pipeline.scriptImage "root" .) | quote }}
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.pipelineScript "override" .Values.agentenv.pipeline.scriptImage "root" .) | quote }}
             {{- if $pipelineCachePVC }}
             - name: PIPELINE_CACHE_PVC
               value: {{ $pipelineCachePVC | quote }}
@@ -120,7 +122,7 @@ spec:
               value: {{ .Values.agentenv.preview.tlsSecret | quote }}
             {{- end }}
             - name: SOCAT_IMAGE
-              value: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.socatImage "root" .) | quote }}
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvSocat "override" .Values.agentenv.socatImage "root" .) | quote }}
             - name: DB_DRIVER
               value: {{ .Values.agentenv.db.driver | quote }}
             - name: DB_DSN

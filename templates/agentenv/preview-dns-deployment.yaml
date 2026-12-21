@@ -33,7 +33,7 @@ spec:
       {{- end }}
       containers:
         - name: coredns
-          image: {{ include "kubecube.rewriteImage" (dict "image" .Values.agentenv.preview.dns.image "root" .) | quote }}
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvCoreDNS "override" .Values.agentenv.preview.dns.image "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           args: ["-conf", "/etc/coredns/Corefile"]
           securityContext:

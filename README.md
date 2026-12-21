@@ -57,7 +57,9 @@ For a member cluster, pair `profiles/member.yaml` with `envs/member-cluster.yaml
 
 ### Private registry mirroring
 
-Set `global.imageRegistryOverride` to a registry or registry/repository prefix, for example `harbor.corp.internal/mirror`. The rewrite applies to platform, third-party, and subchart images: registry-qualified references replace their leading registry segment with the prefix, bare third-party images gain the `library/` namespace (for example `busybox:1.36` becomes `<override>/library/busybox:1.36`), platform images composed from `global.hub.project` become `<override>/<project>/<image>`, and images already under the prefix are left unchanged. `global.hub` and `global.images` continue to define the upstream image names and tags. Set `global.imagePullSecrets` when the mirror requires pull credentials.
+The [build manifest](../doc/mesh-image-build-manifest-zh_CN.md) lists 27 images under `docker-hub.gitee.work/gitee-test`. Set `global.hub.registry` and `global.hub.project` to change their location. The defaults for cube, warden, netmgmt and MCP use full Docker Hub references in `global.images`. Override these separately if your registry also hosts them.
+
+Set `global.imageRegistryOverride` to mirror all chart images. A prefix such as `harbor.corp.internal/mirror` preserves the project path, so an image from `gitee-test` resolves to `harbor.corp.internal/mirror/gitee-test/<name>:<tag>`. Set `global.imagePullSecrets` if the mirror requires credentials. When `mcp.sandbox.allowedRegistries` is empty, the sandbox allows only the effective registry host.
 
 ### Upgrading with preserved credentials
 
@@ -149,7 +151,7 @@ helm install warden -n kubecube-system --create-namespace ./kubecube-chart -f ./
 
 A member cluster that enables `componentsEnable.cloudshell` runs its own cloud shell, and that shell fetches the user's kubeconfig from the pivot at `https://<global.nodeIP>:30443`. Set `nodeIP` to the pivot's control-plane node IP and make that NodePort reachable from the member cluster. The pivot's own cloud shell reaches cube through its Service and needs neither.
 
-`cloudshell.image` overrides the CloudShell image with a full reference. The default value points at the multi-arch image published from `kubecube-webconsole` by the `publish-cloudshell-image` workflow; an empty value falls back to `global.hub.registry/global.hub.project/global.images.cloudshell` for installs that mirror the upstream image.
+`cloudshell.image` accepts a full reference. Its empty default uses `global.hub` and `global.images.cloudshell`.
 
 ## Upgrading from a release that installed HNC
 
@@ -204,10 +206,10 @@ reference, not the `global.images` entry it supersedes. Check them before
 changing either:
 
 ```console
-hack/verify-images.sh
+bash hack/verify-images.sh
 ```
 
-The check is one-directional on purpose. `images.list` also carries subchart and
+In the workspace the check also verifies that every build manifest target appears in the resolved chart defaults. `images.list` also carries subchart and
 hotplug images, and older ingress controller tags kept for clusters on older
 releases, that no `global.images` key describes, so requiring every line to be
 derivable would fail on a correct file.
