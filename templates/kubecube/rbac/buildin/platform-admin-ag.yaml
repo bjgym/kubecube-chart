@@ -1327,6 +1327,21 @@ rules:
   # The agent MCP objects (agent-mcp plan D6). Platform administration creates
   # and manages them across the platform, including their status subresources
   # and the member declarations that make a group ready.
+  # Environment anchors are the only manual members of a group. Agentenv
+  # creates and deletes them as the platform identity; a group's administrator
+  # reads them to bind or release one, and the members API writes the label.
+  - apiGroups:
+      - "*" #app.kubecube.io
+    resources:
+      - agentenvironments
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - delete
+      - patch
+      - update
   - apiGroups:
       - "*" #app.kubecube.io
     resources:

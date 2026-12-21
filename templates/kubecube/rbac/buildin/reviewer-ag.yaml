@@ -843,6 +843,16 @@ rules:
       - get
       - list
       - watch
+  # An environment anchor is readable, like the other group members. Changing
+  # which group it belongs to is an operator action, not a review decision.
+  - apiGroups:
+      - "*" #app.kubecube.io
+    resources:
+      - agentenvironments
+    verbs:
+      - get
+      - list
+      - watch
   # The agent MCP objects a reviewer decides: permission requests. Approving or
   # rejecting patches the request's status, so the subresource carries the write
   # verbs and the object itself carries the read ones.

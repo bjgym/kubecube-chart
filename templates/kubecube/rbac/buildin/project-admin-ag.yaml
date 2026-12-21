@@ -768,6 +768,21 @@ rules:
   # The agent MCP objects (agent-mcp plan D6). A project administrator manages
   # its project's groups, sessions and permission records, declares group
   # members, and reviews the permission requests its users raise.
+  # Environment anchors are the only manual members of a group. Agentenv
+  # creates and deletes them as the platform identity; a group's administrator
+  # reads them to bind or release one, and the members API writes the label.
+  - apiGroups:
+      - "*" #app.kubecube.io
+    resources:
+      - agentenvironments
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - delete
+      - patch
+      - update
   - apiGroups:
       - "*" #app.kubecube.io
     resources:

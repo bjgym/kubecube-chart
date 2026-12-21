@@ -84,7 +84,7 @@ rules:
   # not among them: an agent surface never reads a Secret, and this rule set is
   # also the platform's own credential boundary.
   - apiGroups: [app.kubecube.io]
-    resources: [agentpermissions, agentsandboxnetworkpolicies, agentsessions, changerequests, modificationapprovalpolicies, modificationrequests, permissionrequests, resourcegroups]
+    resources: [agentenvironments, agentpermissions, agentsandboxnetworkpolicies, agentsessions, changerequests, modificationapprovalpolicies, modificationrequests, permissionrequests, resourcegroups]
     verbs: [create, delete, get, list, patch, update, watch]
   - apiGroups: [app.kubecube.io]
     resources: [agentpermissions/status, agentsessions/status, changerequests/status, modificationrequests/status, permissionrequests/status, resourcegroups/status]
