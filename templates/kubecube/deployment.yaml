@@ -76,6 +76,12 @@ spec:
               value: {{ .Values.kubecube.env.pivotCubeSvc }}
             - name: PIVOT_CUBE_HOST
               value: "{{ .Values.global.nodeIP }}:30443"
+            - name: KUBECUBE_IMAGE_REGISTRY
+              value: {{ .Values.kubecube.env.memberImageRegistry | default "" | quote }}
+            - name: KUBECUBE_IMAGE_PROJECT
+              value: {{ .Values.kubecube.env.memberImageProject | default "" | quote }}
+            - name: KUBECUBE_IMAGE_TAG
+              value: {{ .Values.kubecube.env.memberImageTag | default "" | quote }}
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:

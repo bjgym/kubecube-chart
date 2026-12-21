@@ -223,16 +223,24 @@ kubecube:
     # to that cluster.
     #
     # "true" is the registered path: the member side is installed in the cluster
-    # instead, and its warden registers itself with the pivot using a credential
-    # that can only create a Cluster object. Nothing is pushed, no administrator
-    # kubeconfig is collected, and the pivot's credential is a ServiceAccount
-    # token it can revoke.
+    # instead, and its warden registers itself with the pivot using the
+    # per-cluster credential the console issued. Nothing is pushed, no
+    # administrator kubeconfig is collected, and the pivot's credential is a
+    # ServiceAccount token it can revoke.
     #
     # The value also decides which onboarding path the console offers: it is
     # published as `clusterOnboardMode` in kubecube-feature-config, and the API
     # refuses a push while it is "true" rather than accepting one and installing
     # nothing.
     wardenRegisterModeEnable: "false"
+    # Image location for a member installed by the one-command onboarding. The
+    # generated command hands these to the member installer so an online member
+    # needs no hand-edited install.conf. Point them at the pivot's built-in
+    # registry (its NodePort is 30500) and the tag pushed there; empty leaves the
+    # installer's defaults and requires KUBECUBE_IMAGE_TAG from elsewhere.
+    memberImageRegistry: ""
+    memberImageProject: ""
+    memberImageTag: ""
 
   # kubecube/kubecube-auth-config.yaml
   authConfig:

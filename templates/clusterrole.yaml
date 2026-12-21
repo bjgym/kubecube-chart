@@ -113,8 +113,7 @@ rules:
   # A token subresource is a separate grant from the ServiceAccount itself: a
   # platform that can create an account still cannot mint a token for it, which
   # is the API server refusing exactly this and nothing else. The onboarding
-  # command's registration credential is one of these, minted for the
-  # kubecube-onboard account and expiring on its own.
+  # command's per-cluster credential is one of these.
   #
   # It is granted for the whole namespace rather than by resourceName because a
   # resourceName on a subresource restricts the parent object, and the platform

@@ -170,6 +170,17 @@
   with `subPath` and would otherwise never reach a running pod
 
 ## BugFix
+- the onboarding identity is no longer a chart-owned `kubecube-onboard`
+  ServiceAccount and create-only ClusterRole. The platform creates one
+  `kubecube-onboard-<hash>` ServiceAccount per member, bound to this chart's
+  `warden-role` plus a ClusterRole that allows `get`/`patch` only the `Cluster`
+  named for it. Removing the static account also avoids Helm being unable to
+  adopt an object the platform had created on an earlier version
+- `kubecube.env.memberImageRegistry`, `memberImageProject` and `memberImageTag`
+  (rendered as `KUBECUBE_IMAGE_REGISTRY`, `KUBECUBE_IMAGE_PROJECT` and
+  `KUBECUBE_IMAGE_TAG` on the cube deployment) tell the generated onboarding
+  command where a member pulls platform images; point them at the pivot's
+  built-in registry so an online member needs no hand-edited `install.conf`
 - give the netmgmt Cube URL a trailing dot and strip it from the TLS server name, so a
   pod resolver search suffix cannot rewrite the internal FQDN to a proxy IP
 - clean up the pre-upgrade Job and its ConfigMap before recreating them, so a
