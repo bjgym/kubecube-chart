@@ -324,7 +324,11 @@ serves `/mcp`.
 
 The component also requires `agentenv.cubeServiceAccount.accessKey` and
 `secretKey` (a KubeCube user key) for the platform identity that creates the
-environment; without it the `ai-environments` API answers 503.
+environment; without it the `ai-environments` API answers 503, and the anchor
+migration route answers 503. That identity also checks a bound resource
+group's template policy through KubeCube `list resourcegroups` in the member
+namespace, and the migration route reads and patches the recorded top-level
+environment resources.
 
 `kubecube.env.agentenvGroupMCPURL` names the public environment MCP endpoint
 advertised by the session's `agent_environment` tool; empty derives it from
