@@ -59,7 +59,7 @@ data:
     spec:
       containers:
       - name: helper-pod
-        image: {{ $hubReg }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.localPathStorageProvisioner }}
+        image: {{ $hubReg }}/{{ .Values.global.hub.project }}/{{ .Values.global.images.localPathStorageConfigmap }}
         imagePullPolicy: IfNotPresent
 ---
 {{- end }}

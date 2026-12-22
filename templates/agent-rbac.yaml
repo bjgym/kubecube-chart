@@ -114,6 +114,12 @@ rules:
   - apiGroups: [""]
     resources: [namespaces]
     verbs: [get, list, watch]
+  # Environment anchors are group members for the resource-group observer. The
+  # observer walks every namespaced kind; without this rule anchors are absent
+  # from the inventory and a bound environment looks empty.
+  - apiGroups: [app.kubecube.io]
+    resources: [agentenvironments]
+    verbs: [get, list, watch]
   - apiGroups: [""]
     resources: [pods]
     verbs: [get, list, watch]

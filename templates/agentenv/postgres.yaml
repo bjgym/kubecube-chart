@@ -1,6 +1,6 @@
 {{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") .Values.agentenv.db.bundledPostgresEnable }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
-{{- $postgresImage := include "kubecube.rewriteImage" (dict "image" (default "docker.io/library/postgres:16-alpine" .Values.agentenv.db.image) "root" .) -}}
+{{- $postgresImage := include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvPostgres "override" .Values.agentenv.db.image "root" .) -}}
 apiVersion: v1
 kind: Service
 metadata:

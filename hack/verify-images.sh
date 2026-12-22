@@ -132,7 +132,7 @@ while IFS= read -r line; do
 done < "${list}"
 
 status=0
-checked=0
+resolved=()
 while IFS= read -r entry; do
   case "${entry}" in
     ""|\#*) continue ;;
@@ -143,10 +143,12 @@ while IFS= read -r entry; do
   override="$(read_block_key "${values}" "${key}" image || true)"
   if [ -n "${override}" ]; then
     ref="${override}"
+  elif [[ "${value}" == */* ]]; then
+    ref="${value}"
   else
     ref="${registry}/${project}/${value}"
   fi
-  checked=$((checked + 1))
+  resolved+=("${ref}")
 
   found=0
   for candidate in "${listed[@]}"; do
@@ -167,4 +169,25 @@ if [ "${status}" != 0 ]; then
   exit 1
 fi
 
-echo "verify-images: ${checked} image(s) declared in global.images are present in images.list"
+echo "verify-images: ${#resolved[@]} image(s) declared in global.images are present in images.list"
+
+# The workspace manifest lists the build targets in column four. A packaged
+# chart can still verify its own pre-pull list without the workspace docs.
+manifest="${chart_dir}/../doc/mesh-image-build-manifest-zh_CN.md"
+if [ -f "${manifest}" ]; then
+  printf '%s\n' "${resolved[@]}" | awk -F '|' '
+    NR == FNR { images[$0] = 1; next }
+    $2 ~ /^ *[0-9]+ *$/ {
+      gsub(/[ `]/, "", $5)
+      count++
+      if (!($5 in images)) {
+        print "MISSING  build target " $5 " is absent from global.images" > "/dev/stderr"
+        missing++
+      }
+    }
+    END {
+      if (!count || missing) exit 1
+      print "verify-images: " count " manifest targets match global.images"
+    }
+  ' - "${manifest}"
+fi
