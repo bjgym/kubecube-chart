@@ -102,18 +102,13 @@ spec:
             - name: MCP_DEFAULT_SESSION_TTL_SECONDS
               value: {{ .Values.mcp.args.defaultSessionTTLSeconds | int64 | quote }}
             {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true" }}
-            {{- $agentenvMCP := .Values.kubecube.env.agentenvGroupMCPURL }}
-            {{- if not $agentenvMCP }}
-            {{- if .Values.agentenv.publicBaseURL }}
-            {{- $agentenvMCP = printf "%s/api/v1/agentenv/mcp/group" (trimSuffix "/" .Values.agentenv.publicBaseURL) }}
-            {{- else if .Values.kubecube.authConfig.global.host }}
-            {{- $agentenvMCP = printf "%s/api/v1/agentenv/mcp/group" (trimSuffix "/" .Values.kubecube.authConfig.global.host) }}
-            {{- end }}
-            {{- end }}
-            {{- if $agentenvMCP }}
-            - name: AGENTENV_GROUP_MCP_URL
-              value: {{ $agentenvMCP | quote }}
-            {{- end }}
+            - name: AGENTENV_ASSISTANT_EVENT_URL
+              value: {{ printf "http://agentenv.%s.svc.cluster.local:8080/api/v1/agentenv/v1/internal/assistant/ui-actions" (include "kubecube.namespace" .) | quote }}
+            - name: AGENTENV_ASSISTANT_EVENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-event-secret
+                  key: ASSISTANT_EVENT_SECRET
             {{- end }}
             - name: MCP_PERMISSION_MAX_GRANTS
               value: {{ .Values.mcp.permission.maxGrantsPerSession | int64 | quote }}
