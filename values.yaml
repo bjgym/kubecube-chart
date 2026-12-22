@@ -206,11 +206,6 @@ kubecube:
     downloadChartsUrl: "https://kubecube.nos-eastchina1.126.net/helm-chart/third/third-charts.tar.gz" # todo: this value can be removed
     pivotCubeSvc: kubecube:7443 # todo: this value can be removed
     jwtSecret: "56F0D8DB90241C6E"
-    # Public MCP endpoint of the optional agent environment component's
-    # group-scoped surface, advertised by the agent_environment session tool.
-    # Empty derives from agentenv.publicBaseURL or the console OAuth host plus
-    # /api/v1/agentenv/mcp/group.
-    agentenvGroupMCPURL: ""
     retainMemberClusterResource: "true"
     # Whether the pivot installs its member-side resources into a cluster it is
     # asked to onboard, or leaves that to the cluster.
@@ -562,10 +557,15 @@ agentenv:
   cubeTLSServerName: ""
   auditURL: ""
   publicBaseURL: ""
-  # Cube MCP endpoint the AI working environment's agent CLI reaches. Empty derives
-  # <publicBaseURL>/mcp; set this when the public URL differs from the console entry.
+  # Platform MCP endpoint the assistant runtime's agent CLI reaches. Empty derives
+  # <publicBaseURL>/mcp/platform; set this when the public URL differs from the console entry.
   mcpURL: ""
   pivotCluster: ""
+  assistant:
+    # Cluster and source namespace used to create each user's platform-owned
+    # dedicated assistant runtime namespace. Empty cluster falls back to pivotCluster.
+    runtimeCluster: ""
+    runtimeNamespace: "kubecube-system"
   # Dedicated container listener serving /llm/* and the environment-scoped /mcp gateway
   # for Runtime Pods, so pod NetworkPolicy egress does not expose the REST API on port 8080.
   llmProxyPort: 8081

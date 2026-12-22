@@ -1,6 +1,14 @@
 # v1.8.3
 
 ## Feature
+- expose `/mcp/platform` through the console nginx to the core `kubecube` service
+  independently of the optional resource MCP, so the user-level platform MCP
+  is reachable on the same origin as the console.
+- configure the KubeCube Assistant runtime placement (`ASSISTANT_RUNTIME_CLUSTER`
+  with pivot-cluster fallback and `ASSISTANT_RUNTIME_NAMESPACE`), point agentenv
+  at `KUBECUBE_PLATFORM_MCP_URL` (`<public>/mcp/platform` by default), and share a
+  preserved `assistant-event-secret` between cube and agentenv for signed
+  UI-action callbacks; remove the retired `AGENTENV_GROUP_MCP_URL` wiring.
 - embed the session's modification-approval policy in the `AgentSession`
   itself (`spec.modificationApproval`): default action, timeout, allowed request
   tools and default-approved declared group members with tools; the session

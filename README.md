@@ -316,20 +316,17 @@ generates a 32-byte key on first install and keeps it through a lookup of the
 existing secret on upgrade. Set `agentenv.encKey` or
 `agentenv.db.existingSecret` when the secret is managed outside Helm.
 
-`agentenv.mcpURL` is the cube MCP endpoint injected into an AI working
-environment's agent CLI. Empty derives it from `agentenv.publicBaseURL`, then
-the console OAuth host (`kubecube.authConfig.global.host`), each with `/mcp`.
-It must be reachable from the environment's cluster; the console nginx already
-serves `/mcp`.
+`agentenv.mcpURL` is the KubeCube platform MCP endpoint injected into the KubeCube Assistant runtime's agent CLI as `KUBECUBE_MCP_URL`. Empty derives it from `agentenv.publicBaseURL`, then the console OAuth host (`kubecube.authConfig.global.host`), each with `/mcp/platform`. It must be reachable from the runtime's cluster; the console nginx serves `/mcp/platform` through the core `kubecube` service.
 
 The component also requires `agentenv.cubeServiceAccount.accessKey` and
-`secretKey` (a KubeCube user key) for the platform identity that creates the
-environment; without it the `ai-environments` API answers 503.
-
-`kubecube.env.agentenvGroupMCPURL` names the public environment MCP endpoint
-advertised by the session's `agent_environment` tool; empty derives it from
-`agentenv.publicBaseURL` or the console OAuth host plus
-`/api/v1/agentenv/mcp/group` when the agentenv component is enabled.
+`secretKey` (a KubeCube user key) for the platform identity that creates and
+deletes assistant runtime environments; without it the `/v1/assistant` API
+answers 503. Use `agentenv.assistant.runtimeCluster` (empty falls back to the
+pivot cluster) and `agentenv.assistant.runtimeNamespace` (default
+`kubecube-system`) to place the per-user dedicated runtime namespaces, and
+configure `agentenv.encKey`; the chart renders the shared
+`assistant-event-secret` for signed UI-action callbacks between cube and
+agentenv when both components are enabled.
 
 ## Modification approval
 

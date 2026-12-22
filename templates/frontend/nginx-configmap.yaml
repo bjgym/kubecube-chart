@@ -123,6 +123,18 @@ location ^~ /api/v1/cube/ {
     proxy_cookie_flags Authorization secure;
     {{- end }}
 }
+{{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
+# The user-level platform MCP for operating KubeCube itself. It is served by
+# the core cube apiserver and is independent of the optional resource MCP.
+location ^~ /mcp/platform {
+    proxy_pass https://cube;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 120s;
+}
+{{- end }}
 location ^~ /api/v1/audit {
     proxy_pass http://audit/api/v1/cube/audit;
 }

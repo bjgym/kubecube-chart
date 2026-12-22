@@ -72,6 +72,10 @@ spec:
               value: {{ ternary "true" "false" (.Values.agentenv.allowPrivateLLMUpstream | default false) | quote }}
             - name: PIVOT_CLUSTER
               value: {{ default (default "pivot-cluster" .Values.warden.containers.warden.args.cluster) .Values.agentenv.pivotCluster | quote }}
+            - name: ASSISTANT_RUNTIME_CLUSTER
+              value: {{ default (default (default "pivot-cluster" .Values.warden.containers.warden.args.cluster) .Values.agentenv.pivotCluster) .Values.agentenv.assistant.runtimeCluster | quote }}
+            - name: ASSISTANT_RUNTIME_NAMESPACE
+              value: {{ default "kubecube-system" .Values.agentenv.assistant.runtimeNamespace | quote }}
             - name: CUBE_URL
               value: {{ include "kubecube.agentenvCubeURL" . | quote }}
             - name: CUBE_CA_FILE
@@ -88,15 +92,20 @@ spec:
             {{- $mcpURL := .Values.agentenv.mcpURL }}
             {{- if not $mcpURL }}
             {{- if .Values.agentenv.publicBaseURL }}
-            {{- $mcpURL = printf "%s/mcp" (trimSuffix "/" .Values.agentenv.publicBaseURL) }}
+            {{- $mcpURL = printf "%s/mcp/platform" (trimSuffix "/" .Values.agentenv.publicBaseURL) }}
             {{- else if .Values.kubecube.authConfig.global.host }}
-            {{- $mcpURL = printf "%s/mcp" (trimSuffix "/" .Values.kubecube.authConfig.global.host) }}
+            {{- $mcpURL = printf "%s/mcp/platform" (trimSuffix "/" .Values.kubecube.authConfig.global.host) }}
             {{- end }}
             {{- end }}
             {{- if $mcpURL }}
-            - name: KUBECUBE_MCP_URL
+            - name: KUBECUBE_PLATFORM_MCP_URL
               value: {{ $mcpURL | quote }}
             {{- end }}
+            - name: AGENTENV_ASSISTANT_EVENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-event-secret
+                  key: ASSISTANT_EVENT_SECRET
             - name: ENVD_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.envd "override" .Values.agentenv.envdImage "root" .) | quote }}
             - name: BROWSER_IMAGE
