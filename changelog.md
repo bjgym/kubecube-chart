@@ -17,9 +17,12 @@
   DaemonSet mounts `/run/containerd/containerd.sock` instead of a Docker socket
   that is absent on the control-plane node; it tolerates every node, so the
   Docker default cannot start there
-- grant the warden's chart-install role the monitoring resources and dashboard
-  objects the monitoring addon charts create, and `deletecollection` on
-  `cuberesourcequota` so quota cleanup stops returning Forbidden
+- grant the warden's chart-install role only the monitoring resources and
+  dashboard objects the current monitoring chart actually creates (no wildcard,
+  no list/watch, no unrelated quota-cleanup permission)
+- use the project's patched kube-webhook-certgen image for the monitoring
+  addon: the chart's jettech:v1.5.1 cannot find the Kubernetes 1.28
+  admissionregistration webhook during its post-install patch hook
 
 ## Feature
 - document what the agentenv platform identity needs from KubeCube: `list

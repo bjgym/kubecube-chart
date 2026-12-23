@@ -38,6 +38,12 @@ spec:
             {{- else }}
             - url: http://{{ .Values.global.nodeIP }}:31291/api/v1/receive
             {{- end }}
+        prometheusOperator:
+          admissionWebhooks:
+            patch:
+              image:
+                repository: docker.io/kubecube/jettech-kube-webhook-certgen
+                tag: v1.5.1-kubecube-v1.0.0-89bdbcea-202301131541-multi
       name: kubecube-monitoring
       namespace: kubecube-monitoring
       pkgName: kubecube-monitoring-15.4.12.tgz

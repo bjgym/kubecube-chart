@@ -47,7 +47,7 @@ rules:
     verbs: [get, patch, update]
   - apiGroups: [quota.kubecube.io]
     resources: [cuberesourcequota]
-    verbs: [create, delete, deletecollection, get, list, patch, update, watch]
+    verbs: [create, delete, get, list, patch, update, watch]
   - apiGroups: [quota.kubecube.io]
     resources: [cuberesourcequota/finalizers]
     verbs: [update]
@@ -218,13 +218,13 @@ rules:
   - apiGroups: [apiregistration.k8s.io]
     resources: [apiservices]
     verbs: [create, delete, get, list, patch, update, watch]
-  # The monitoring addon charts install the Prometheus Operator's resources and
-  # the monitoring dashboard objects; Helm reconciles them as regular chart
-  # objects.
+  # The monitoring addon chart installs these Prometheus Operator resources and
+  # dashboard objects as regular chart objects. Only the kinds it creates are
+  # listed; the RBAC boundary stays object-scoped.
   - apiGroups: [monitoring.coreos.com]
-    resources: [alertmanagerconfigs, alertmanagers, podmonitors, probes, prometheuses, prometheusrules, servicemonitors, thanosrulers]
-    verbs: [create, delete, get, list, patch, update, watch]
+    resources: [alertmanagers, prometheuses, prometheusrules, servicemonitors]
+    verbs: [create, delete, get, patch, update]
   - apiGroups: [monitoring.kubecube.io]
     resources: [dashboards]
-    verbs: [create, delete, get, list, patch, update, watch]
+    verbs: [create, delete, get, patch, update]
 {{- end }}
