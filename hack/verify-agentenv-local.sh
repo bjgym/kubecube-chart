@@ -548,10 +548,14 @@ proxy_env = container_env(deployment(proxy)['spec']['template']['spec'])
 if proxy_env.get('AGENTENV_POOL_PROXY_SOURCE_CIDRS', {}).get('value') != '10.9.9.9/32,10.9.9.10/32':
     fail('proxy-cidr: AGENTENV_POOL_PROXY_SOURCE_CIDRS %r, want the configured CSV'
          % proxy_env.get('AGENTENV_POOL_PROXY_SOURCE_CIDRS', {}).get('value'))
+# The address is never guessed. Measured on a Calico IPIP pivot, the apiserver is
+# hostNetwork on the master's node IP yet reaches Pods through tunl0 with the tunnel's
+# own source, so a policy naming the node IP blocks the Pod Proxy entirely. An offline
+# render must therefore leave the variable out rather than derive it.
 for name, docs in (('local', local), ('unowned', unowned), ('upgrade', upgrade)):
     env = container_env(deployment(docs)['spec']['template']['spec'])
     if 'AGENTENV_POOL_PROXY_SOURCE_CIDRS' in env:
-        fail('%s: an offline render with no cluster lookup must not invent a control-plane source' % name)
+        fail('%s: an offline render must not invent a control-plane source' % name)
 # Explicit AK/SK and local.enabled=false are the two ways to leave local mode. Neither may
 # provision a pool: the identities that would use it are not rendered either.
 pool_off = [

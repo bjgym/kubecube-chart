@@ -635,12 +635,18 @@ agentenv:
       # envd (18080) and noVNC (6080) only from these addresses, because the apiserver
       # runs with hostNetwork and can only be named as an address range.
       #
-      # Empty auto-detects the InternalIP of every control-plane node as /32. Set it
-      # explicitly when the render has no cluster to look up (offline `helm template`)
-      # or when the apiserver is reached through another address. When neither is
-      # available the value stays empty and a pooled environment gets no Pod Proxy
-      # ingress at all: the envd port stays closed rather than open to every source.
-      # Never hardcode a cluster network here.
+      # This is NOT the node's InternalIP in every cluster, so it is never guessed
+      # from one: on a Calico IPIP pivot the apiserver is hostNetwork on the master's
+      # node IP but reaches Pods on another node through the tunl0 tunnel with the
+      # tunnel's own source address, and a policy naming the node IP blocks the Pod
+      # Proxy entirely. The one-click installer fills this in from the cluster it
+      # just built (`detect_control_plane_cidrs`, which prefers the IPIP tunnel
+      # address); set it by hand for an offline render or an apiserver reached
+      # through another address.
+      #
+      # Empty keeps a pooled environment's envd port closed rather than open to
+      # every source: a failed seed is visible, a guessed address breaks seed, and a
+      # port-only rule is a silent hole. Never hardcode a cluster network here.
       proxySourceCIDRs: []
       # Per-pool-namespace guardrails; defaults match render.RenderDedicatedScope
       # and cover a 2 CPU / 4 Gi environment including its init containers. The

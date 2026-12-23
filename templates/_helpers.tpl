@@ -283,57 +283,39 @@ AGENTENV_POOL_PROXY_SOURCE_CIDRS.
 
 A pooled environment's per-environment NetworkPolicy admits envd/noVNC to these
 addresses only. The apiserver runs with hostNetwork, so no namespaceSelector and no
-podSelector can name it: the peer has to be an address range. That is why this is an
-explicit input rather than a constant, and why an unresolved value is allowed to stay
-empty.
+podSelector can name it: the peer has to be an address range.
+
+The range is NOT the node's InternalIP in every cluster. Measured on a Calico IPIP
+pivot: the apiserver is hostNetwork on 172.20.0.37, yet every request it makes to a
+Pod on another node leaves through the `tunl0` tunnel with source 10.244.47.0/32, so
+a policy naming 172.20.0.37/32 blocks the Pod Proxy entirely. A chart cannot run
+`ip route get`, so guessing here would produce a policy that silently breaks seed in
+exactly the clusters where it matters.
 
 Resolution order:
-  1. agentenv.pool.proxySourceCIDRs, when the operator set it. Use this when the
-     control plane is not reachable at lookup time (an offline render), or when the
-     apiserver is reached through a different address than its node IP.
-  2. the InternalIP of every node labelled control-plane/master, as /32. This is the
-     apiserver's host address in the ordinary kubeadm/k0s layout.
-  3. empty. A pooled environment then gets no Pod Proxy ingress at all and its envd
-     port stays closed, which is the safe default: a port-only rule is exactly the
-     hole this setting removes.
-Nothing here hardcodes a cluster's network: the addresses come from the cluster being
-installed or from the operator, never from this template.
+  1. agentenv.local.pool.proxySourceCIDRs, when the operator set it. The one-click
+     installer fills this in from the cluster it just built (see
+     detect_control_plane_cidrs, which prefers the IPIP tunnel address), so an
+     ordinary install never needs a human to copy an address.
+  2. empty. A pooled environment then gets no Pod Proxy ingress at all and its envd
+     port stays closed, which is the safe default: an unreachable seed is a visible
+     failure, an address guessed from the wrong interface is a broken cluster, and a
+     port-only rule is a silent hole in the tenant boundary.
+Nothing here hardcodes a cluster's network.
 */}}
 {{- define "kubecube.agentenvPoolProxySourceCIDRs" -}}
 {{- $raw := dig "pool" "proxySourceCIDRs" (list) (dig "local" dict (.Values.agentenv | default dict)) -}}
 {{- if kindIs "string" $raw -}}
 {{- $raw = splitList "," $raw -}}
 {{- end -}}
-{{- $configured := list -}}
+{{- $out := list -}}
 {{- range $item := $raw -}}
 {{- $cidr := trim (toString $item) -}}
 {{- if $cidr -}}
-{{- $configured = append $configured $cidr -}}
+{{- $out = append $out $cidr -}}
 {{- end -}}
 {{- end -}}
-{{- if $configured -}}
-{{- join "," $configured -}}
-{{- else -}}
-{{- $detected := list -}}
-{{- $nodes := lookup "v1" "Node" "" "" -}}
-{{- if $nodes -}}
-{{- range $nodeName, $node := $nodes -}}
-{{- $labels := default dict (deepCopy (default dict $node.metadata.labels)) -}}
-{{- $isControlPlane := or (hasKey $labels "node-role.kubernetes.io/control-plane") (hasKey $labels "node-role.kubernetes.io/master") -}}
-{{- if $isControlPlane -}}
-{{- range $address := default list $node.status.addresses -}}
-{{- if eq (toString (default "" $address.type)) "InternalIP" -}}
-{{- $ip := trim (toString (default "" $address.address)) -}}
-{{- if $ip -}}
-{{- $detected = append $detected (printf "%s/32" $ip) -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
-{{- join "," (uniq $detected) -}}
-{{- end -}}
+{{- join "," $out -}}
 {{- end -}}
 
 {{/*
