@@ -15,9 +15,22 @@
   default ServiceAccount are not environment leftovers. The shared
   `agentenv-workloads` Role is not expanded, and users still authorize against
   that source space or the AI group UID; they cannot choose a pool namespace.
-  Pool namespaces are hidden from the space selector, retained with
-  `helm.sh/resource-policy: keep`, and refused for adoption when an unrelated
-  namespace with the same name already exists. The pool is provisioned only in
+  Pool namespaces are hidden from the space selector and refused for adoption
+  when an unrelated namespace with the same name already exists. Retention is
+  split by what an object is: the Namespace, its ResourceQuota, LimitRange and
+  isolation NetworkPolicy carry `helm.sh/resource-policy: keep` and survive
+  disable/switch/uninstall, while the pool Role and RoleBinding are deliberately
+  not kept, so disabling the component, switching to explicit AK/SK or
+  uninstalling revokes them — a kept namespace without a grant is inert. The pool
+  Role also stops at the operations the local client actually issues: `list` on
+  the cleanup whitelist so the reuse proof can run, `create` for SSA, and no Pod
+  `delete` (the cleanup path only deletes objects matching the environment name
+  prefix, and a pooled environment keeps canonical object names, so that verb is
+  unreachable). The baseline NetworkPolicy keeps envd seed through the
+  kube-apiserver Pod proxy; because NetworkPolicy rules union, the MCP/LLM proxy
+  port is admitted only to the release namespace's `kubecube.io/app: agentenv`
+  Pods, and the check fails if it is widened to a namespace, an `ipBlock` or an
+  unlabelled peer. The pool is provisioned only in
   local mode; explicit AK/SK and `agentenv.local.enabled: false` render no pool
   at all, and an already-provisioned one is kept by its resource policy rather
   than deleted. `hack/verify-agentenv-local.sh` now also asserts the pool

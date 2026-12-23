@@ -355,6 +355,26 @@ def check_pool(docs, label, expected, want_netpol=True):
         if len(quotas) != 1 or len(limits) != 1:
             fail('%s: pool namespace %s needs one ResourceQuota and LimitRange, found %d/%d'
                  % (label, name, len(quotas), len(limits)))
+        # Retention is deliberately split: the namespace and its guards are kept,
+        # its grants are not. A retained namespace must not retain a live grant,
+        # or disabling agentenv / switching to AK/SK / uninstalling would leave the
+        # orchestrator able to act in a tenant-owned namespace.
+        for kind, obj_name in (('Role', 'agentenv-orchestrator'), ('RoleBinding', 'agentenv-orchestrator')):
+            found = objects(docs, kind, obj_name, name)
+            if found:
+                kept = (found[0].get('metadata', {}).get('annotations', {}) or {}).get('helm.sh/resource-policy')
+                if kept == 'keep':
+                    fail('%s: pool %s in %s is retained; disabling local mode, switching to AK/SK or '
+                         'uninstalling must revoke it' % (label, kind, name))
+        for kind, obj_name in (('ResourceQuota', 'agentenv-quota'), ('LimitRange', 'agentenv-limits'),
+                               ('NetworkPolicy', 'agentenv-isolated-default')):
+            found = objects(docs, kind, obj_name, name)
+            if found:
+                kept = (found[0].get('metadata', {}).get('annotations', {}) or {}).get('helm.sh/resource-policy')
+                if kept != 'keep':
+                    fail('%s: pool %s in %s must stay retained with the namespace: it is a guard, '
+                         'not a grant' % (label, kind, name))
+
         netpols = objects(docs, 'NetworkPolicy', 'agentenv-isolated-default', name)
         if want_netpol and len(netpols) != 1:
             fail('%s: pool namespace %s needs the isolation NetworkPolicy, found %d' % (label, name, len(netpols)))
@@ -373,10 +393,49 @@ def check_pool(docs, label, expected, want_netpol=True):
             if sorted(spec.get('policyTypes', [])) != ['Egress', 'Ingress']:
                 fail('%s: pool NetworkPolicy in %s must be default-deny on both directions' % (label, name))
             text = repr(spec)
-            # envd seed (18080), noVNC (6080), DNS and the LLM proxy must stay reachable.
+            # envd seed (18080) and noVNC (6080) arrive through the kube-apiserver
+            # Pod HTTP Proxy, not from the agentenv Pod: the environment policy lets
+            # those ports in from any peer (its port-only ingress rule), so the
+            # baseline only has to avoid cutting them off. DNS is the egress side.
             for port in ('18080', '6080', '53'):
                 if port not in text:
                     fail('%s: pool NetworkPolicy in %s does not keep port %s reachable' % (label, name, port))
+            # MCP: a Pod NetworkPolicy is a union, so every rule this baseline adds is
+            # permanent and cannot be narrowed by the per-environment policy. The AI
+            # environment therefore reaches the platform MCP surface through the
+            # release namespace's agentenv Pods on the LLM-proxy port, and nothing
+            # wider. A rule that admitted the whole release namespace, or any peer at
+            # all, on that port would hand the endpoint to anything running here.
+            mcp_rules = []
+            lport = str(8081)
+            for rule in spec.get('egress', []):
+                ports = [str(p.get('port')) for p in (rule.get('ports') or [])]
+                if lport in ports:
+                    mcp_rules.append(rule)
+            if not mcp_rules:
+                fail('%s: pool NetworkPolicy in %s does not keep the MCP/LLM proxy port %s reachable'
+                     % (label, name, lport))
+            for rule in mcp_rules:
+                peers = rule.get('to') or []
+                if not peers:
+                    fail('%s: pool NetworkPolicy in %s admits port %s to every peer'
+                         % (label, name, lport))
+                    continue
+                for peer in peers:
+                    if 'ipBlock' in peer:
+                        fail('%s: pool NetworkPolicy in %s admits port %s to an ipBlock'
+                             % (label, name, lport))
+                    if 'namespaceSelector' not in peer:
+                        fail('%s: pool NetworkPolicy in %s admits port %s to a bare podSelector, '
+                             'which matches this namespace only' % (label, name, lport))
+                    sel = (peer.get('namespaceSelector') or {}).get('matchLabels') or {}
+                    if sel.get('kubernetes.io/metadata.name') != 'kubecube-system':
+                        fail('%s: pool NetworkPolicy in %s admits port %s to namespace %r, want the '
+                             'release namespace' % (label, name, lport, sel))
+                    pod = (peer.get('podSelector') or {}).get('matchLabels') or {}
+                    if pod.get('kubecube.io/app') != 'agentenv':
+                        fail('%s: pool NetworkPolicy in %s admits port %s to Pods labelled %r, want '
+                             'kubecube.io/app=agentenv' % (label, name, lport, pod))
 
         if roles:
             actual = {}
@@ -416,8 +475,10 @@ def check_pool(docs, label, expected, want_netpol=True):
                               'networkpolicies', 'ingresses', 'agentenvironments', 'pods'):
                     if 'list' not in verbs:
                         fail('%s: pool Role in %s must allow list on %s for the reuse check' % (label, name, key[1]))
-                if key == ('', 'pods') and 'delete' not in verbs:
-                    fail('%s: pool Role in %s must allow deleting leftover runtime Pods' % (label, name))
+                if key == ('', 'pods') and 'delete' in verbs:
+                    fail('%s: pool Role in %s grants Pod delete, which the local client never issues: '
+                         'cleanup only deletes objects matching the environment prefix, and a pooled '
+                         'environment keeps canonical object names' % (label, name))
 
         if bindings:
             binding = bindings[0]

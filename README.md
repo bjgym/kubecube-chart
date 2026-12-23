@@ -348,15 +348,21 @@ authorization), and another business namespace is never silently redirected.
 workspace; `AGENTENV_LOCAL_NAMESPACE_POOL` selects the dedicated pool. Helm
 pre-provisions each pool namespace with its own namespaced Role/RoleBinding,
 ResourceQuota (defaults cover a 2 CPU / 4 Gi environment including init
-containers), LimitRange and default-deny NetworkPolicy baseline; the per-env
-agentenv policy adds the narrow same-env, DNS, LLM-proxy and template-specific
-allowances. The pool Role has a separate cleanup whitelist (listing the
-whitelisted environment resources and deleting leftover runtime Pods); cleanup
-must ignore Kubernetes-managed defaults such as `kube-root-ca.crt` and the
-default ServiceAccount. The shared workspace Role is not expanded. Pool
-namespaces use `helm.sh/resource-policy: keep` and the same safe adoption check
-as the source workspace, so they survive disable/switch/uninstall and an
-unrelated existing namespace is never taken over. Set both
+containers), LimitRange and default-deny NetworkPolicy baseline. The baseline
+keeps envd seed (18080, reached through the kube-apiserver Pod proxy), noVNC
+(6080) and DNS reachable; because Kubernetes network-policy rules union rather
+than narrow, each baseline rule is permanent and the per-environment policy can
+only add to it, so the MCP/LLM proxy port is admitted only to the release
+namespace's `kubecube.io/app: agentenv` Pods — never to that namespace as a whole
+and never to an `ipBlock`. The pool Role has a separate cleanup whitelist
+(listing the whitelisted environment resources) so the reuse proof can show a
+namespace is empty; cleanup must ignore Kubernetes-managed defaults such as
+`kube-root-ca.crt` and the default ServiceAccount. The shared workspace Role is
+not expanded. Pool namespaces and their guards use
+`helm.sh/resource-policy: keep` and the same safe adoption check as the source
+workspace, so the namespace, quota, limits and isolation policy survive
+disable/switch/uninstall and an unrelated existing namespace is never taken
+over. Set both
 `agentenv.local.workspace.tenant` and
 `agentenv.local.workspace.project` to label `agentenv-workloads` as that
 project's real KubeCube space (`kubecube.io/namespace-owner: project-<project>`,
@@ -371,8 +377,12 @@ The pool is provisioned only in local mode; it exists to give a local
 `dedicated_ns` or AI working environment a place to land, and it is bound to the
 `agentenv-orchestrator` ServiceAccount that only local mode renders. Explicit
 AK/SK and `agentenv.local.enabled: false` therefore render no pool objects at
-all, while every pool object carries `helm.sh/resource-policy: keep`, so a pool
-in use is never removed by a mode switch or an uninstall. A configured name is
+all. The namespace and its guards carry `helm.sh/resource-policy: keep`, so a
+namespace in use is never removed by a mode switch or an uninstall; the pool
+`Role` and `RoleBinding` are deliberately **not** kept, so disabling the
+component, switching to AK/SK or uninstalling revokes them. A kept namespace
+without a binding is inert; the next enable renders the Role and RoleBinding
+again. A configured name is
 exclusive: two environments never share a namespace, a name may not repeat the
 source workspace, and the list is validated (empty, duplicate, invalid
 DNS-subdomain, source workspace) before anything is applied.
@@ -394,7 +404,11 @@ get/list, and `pods/proxy` get/create/update for envd seed/env sync) plus
 `create` on the resources the client creates through server-side-apply PATCH;
 Kubernetes authorizes such a PATCH as both `create` and `patch`, so removing
 `create` breaks the first environment anchor with 403. The pool Role adds only
-the separate cleanup whitelist described above. Neither Role has a wildcard,
+the separate cleanup whitelist described above, and does **not** grant Pod
+delete: the local client's pool branch would admit one, but its cleanup path
+deletes only objects matching the environment name prefix, while a pooled
+environment keeps canonical object names (`runtime`, `agentenv-env`, ...), so no
+Pod delete is ever issued. Pods stay `get`/`list`. Neither Role has a wildcard,
 Namespace creation, cluster-scoped RBAC or a platform-administrator grant.
 
 `kubecube.env.agentenvGroupMCPURL` names the public environment MCP endpoint

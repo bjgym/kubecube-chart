@@ -354,12 +354,24 @@ defaults such as the kube-root-ca.crt ConfigMap and the default ServiceAccount;
 only environment-owned resources may be removed.
 */}}
 {{- define "kubecube.agentenvLocalPoolRoleRules" -}}
+# The verbs are exactly what platform/local_service.go's pool branch authorizes:
+# it admits GET/PATCH/DELETE on localPoolListable, plus pods/proxy. `create` is
+# added because Kubernetes authorizes a server-side-apply PATCH that creates an
+# absent object as both create and patch. `list` is added because the reuse proof
+# lists every kind before and after cleanup; without it a namespace could never
+# be verified empty and released.
 - apiGroups: [""]
   resources: [services, configmaps, secrets, persistentvolumeclaims]
   verbs: [get, list, create, patch, delete]
+# Read-only. local_service.go never issues a Pod DELETE: its pool branch would
+# admit one, but the cleanup path only deletes objects whose name matches the
+# environment prefix regexp, and a pooled environment's objects keep their
+# canonical names (runtime, agentenv-env, ...). A rule nothing can reach is a
+# standing permission to delete arbitrary Pods in a tenant namespace, so it is
+# not granted.
 - apiGroups: [""]
   resources: [pods]
-  verbs: [get, list, delete]
+  verbs: [get, list]
 - apiGroups: [""]
   resources: [pods/proxy]
   verbs: [get, create, update]

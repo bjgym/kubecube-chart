@@ -3,10 +3,28 @@ The dedicated-namespace pool is part of the local orchestration identity, not of
 AgentEnv as a whole: it exists so a local dedicated_ns or AI working environment
 has somewhere to land, and it is provisioned with a RoleBinding for the
 agentenv-orchestrator ServiceAccount that only local mode renders. Explicit AK/SK
-and local.enabled=false therefore provision no pool at all. Namespaces already
-provisioned stay: every object below carries helm.sh/resource-policy: keep, so
-switching modes or uninstalling never removes one, and an environment that was
-placed there is never orphaned by a chart change.
+and local.enabled=false therefore provision no pool at all.
+
+Two different things are retained, and they are retained for different reasons:
+
+  * The Namespace, its ResourceQuota, LimitRange and isolation NetworkPolicy are
+    kept with helm.sh/resource-policy: keep. They are guards and data, not grants:
+    an environment placed in the namespace must find it, its ceiling and its
+    policy still there after a mode switch, a component disable or an uninstall,
+    and a namespace that outlives the release must not lose the limits that
+    contain it.
+
+  * The Role and RoleBinding are deliberately NOT kept. Disabling the component,
+    switching to explicit AK/SK or uninstalling revokes them, because a retained
+    namespace with a live binding is a standing credential nobody asked for. A
+    kept namespace without a binding is inert.
+
+Disabling the local identity therefore leaves the namespaces (and the data in
+them) in place while removing the orchestrator's ability to act in them; the next
+enable renders the Role and RoleBinding again. This is also why the rendered
+objects are keyed to local mode: outside it there is no ServiceAccount subject
+that would make sense, so no Role is rendered and an existing one is deleted by
+Helm.
 */}}
 {{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
 {{- if eq (include "kubecube.agentenvCredentialMode" .) "local" }}
@@ -79,11 +97,12 @@ kind: Role
 metadata:
   name: {{ $saName }}
   namespace: {{ $name }}
-  annotations:
-    # The pool Role is retained with the namespace. A release that is uninstalled and
-    # reinstalled inherits the same binding, so an environment's cleanup identity does
-    # not depend on a re-render having happened between the two.
-    helm.sh/resource-policy: keep
+  # Deliberately NOT annotated helm.sh/resource-policy: keep. The Namespace below is
+  # retained, but a retained namespace must not retain a live grant: switching to
+  # explicit AK/SK, agentenv.local.enabled=false or a component disable has to revoke
+  # this Role, and an uninstall has to revoke it too. A kept namespace without a
+  # binding is inert; a kept namespace with one is a standing credential nobody
+  # asked for.
   labels:
     kubecube.io/app: agentenv
     kubecube.io/component: agentenv-orchestrator
@@ -98,8 +117,9 @@ kind: RoleBinding
 metadata:
   name: {{ $saName }}
   namespace: {{ $name }}
-  annotations:
-    helm.sh/resource-policy: keep
+  # Revoked with the Role: see the comment on the Role above. Keeping the namespace
+  # is what protects an environment's data; keeping this binding would protect a
+  # permission instead.
   labels:
     kubecube.io/app: agentenv
     kubecube.io/component: agentenv-orchestrator
@@ -120,6 +140,9 @@ metadata:
   name: agentenv-quota
   namespace: {{ $name }}
   annotations:
+    # Retained with the namespace: these are guards, not grants. A namespace kept
+    # through a disable keeps its ceiling and its isolation, so nothing that lands
+    # there later can escape them.
     helm.sh/resource-policy: keep
   labels:
     kubecube.io/app: agentenv
