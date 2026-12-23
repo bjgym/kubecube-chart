@@ -18,8 +18,5 @@ netmgmt:
 
 agentenv:
   preview:
-    # Local preview domains use the private CoreDNS image below.
     baseDomain: "mesh.com"
     ingressClass: "nginx"
-    dns:
-      image: "127.0.0.1:30500/coredns/coredns:v1.11.1"

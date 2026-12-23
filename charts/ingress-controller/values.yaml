@@ -4,15 +4,15 @@ global:
 
   # kubecube hub config
   hub:
-    registry: hub.c.163.com
-    project: kubecube
+    registry: docker-hub.gitee.work
+    project: gitee-test
     username: kubecube
     password: XXX
     email: kubecube@163.com
 
   images:
-    ingressController: ingress-nginx/controller:v1.2.0
-    ingressControllerJob: ingress-nginx/kube-webhook-certgen:v1.1.1
+    ingressController: ingress-nginx-controller:v1.2.0
+    ingressControllerJob: ingress-nginx-kube-webhook-certgen:v1.1.1
 
 ## ingress-controller/deployment.yaml
 #controller:

@@ -121,18 +121,18 @@ global:
   # Registry/repository mirror prefix applied to every chart image.
   imageRegistryOverride: ""
 
-  # Bare names use the hub. Images outside the build manifest retain their upstream registry.
+  # Bare names use the hub (docker-hub.gitee.work/gitee-test).
   images:
     frontend: frontend:v1.3.0-multi
-    kubecube: docker.io/kubecube/cube:v1.8.2
-    warden: docker.io/kubecube/warden:v1.8.2
+    kubecube: cube:v1.8.2
+    warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
     audit: audit:v1.2.0
     webconsole: webconsole:v1.3.0
     cloudshell: cloudshell:v1.2.6
-    netmgmt: docker.io/kubecube/netmgmt:v0.1.0
-    mcp: docker.io/kubecube/mcp:v0.1.0
+    netmgmt: netmgmt:v0.1.0
+    mcp: mcp:v0.1.0
     agentenv: agentenv:v0.1.0
     envd: agentenv-envd:v0.1.0
     agentenvBrowser: agentenv-browser:v0.1.0
