@@ -80,14 +80,6 @@ render "$workdir/disabled.yaml" \
 render "$workdir/upgrade.yaml" \
   --is-upgrade \
   --set-string global.componentsEnable.agentenv=true
-# A release installed before this key existed has no agentenv.local.namespacePool.
-# `helm upgrade --reuse-values` replays exactly those values, so an absent key must
-# fall back to the chart's default instead of refusing the upgrade that introduces
-# the pool. This render is that release: agentenv on, pool key absent.
-render "$workdir/upgrade-legacy.yaml" \
-  --is-upgrade \
-  --set-string global.componentsEnable.agentenv=true \
-  --set-string agentenv.local.enabled=true
 # A customized pool: the chart must provision exactly the configured names, in the
 # configured order, and nothing else.
 render "$workdir/custom-pool.yaml" \
@@ -540,7 +532,6 @@ check_pool(load('unowned.yaml'), 'unowned-pool', DEFAULT_POOL)
 check_pool(load('upgrade.yaml'), 'upgrade-pool', DEFAULT_POOL)
 check_pool(load('custom-pool.yaml'), 'custom-pool', ['pool-a', 'pool-b'])
 check_pool(load('single-pool.yaml'), 'single-pool', ['pool-only'])
-check_pool(load('upgrade-legacy.yaml'), 'upgrade-legacy', DEFAULT_POOL)
 check_pool(load('no-netpol.yaml'), 'no-netpol', DEFAULT_POOL, want_netpol=False)
 # Explicit AK/SK and local.enabled=false are the two ways to leave local mode. Neither may
 # provision a pool: the identities that would use it are not rendered either.

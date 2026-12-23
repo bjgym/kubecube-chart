@@ -284,43 +284,18 @@ only place dedicated environments there. Shared environments still use
 agentenv.local.namespace.
 */}}
 {{- define "kubecube.agentenvLocalNamespacePool" -}}
-{{- /*
-An existing release upgraded with `helm upgrade --reuse-values` carries the values
-it was installed with, and a release installed before this key existed has no
-agentenv.local.namespacePool at all. Failing on that would refuse the upgrade that
-introduces the pool, so an ABSENT key falls back to the chart's own default.
-
-An explicitly supplied but useless value is different: it is an operator choosing
-something broken, and it fails here with a message about the pool rather than
-rendering nothing or dying later with an unrelated error. That covers the empty
-string (which splitList turns into one empty element), an empty list, an empty
-entry inside a list, and the malformed names the range below rejects.
-*/}}
-{{- $present := hasKey .Values.agentenv.local "namespacePool" -}}
 {{- $raw := .Values.agentenv.local.namespacePool -}}
 {{- if kindIs "string" $raw -}}
 {{- $raw = splitList "," $raw -}}
 {{- end -}}
-{{- $raw = default (list) $raw -}}
-{{- $usable := list -}}
-{{- range $item := $raw -}}
-{{- if trim (toString $item) -}}
-{{- $usable = append $usable (trim (toString $item)) -}}
-{{- end -}}
-{{- end -}}
-{{- if not $usable -}}
-{{- if $present -}}
-{{- fail "agentenv.local.namespacePool must name at least one dedicated workspace namespace (it was set but names none)" -}}
-{{- end -}}
-{{- $usable = list "agentenv-isolated-0" "agentenv-isolated-1" -}}
-{{- else if lt (len $usable) (len $raw) -}}
-{{- fail (printf "agentenv.local.namespacePool contains an empty entry: %v" $raw) -}}
+{{- if not $raw -}}
+{{- fail "agentenv.local.namespacePool must name at least one dedicated workspace namespace when local mode is enabled" -}}
 {{- end -}}
 {{- $source := include "kubecube.agentenvLocalNamespace" . -}}
 {{- $seen := dict -}}
 {{- $out := list -}}
-{{- range $usable -}}
-{{- $name := . -}}
+{{- range $raw -}}
+{{- $name := trim (toString .) -}}
 {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $name) -}}
 {{- fail (printf "agentenv.local.namespacePool contains invalid namespace name %q" $name) -}}
 {{- end -}}
@@ -378,36 +353,6 @@ agentenv-workloads Role is not expanded. Cleanup must ignore Kubernetes-managed
 defaults such as the kube-root-ca.crt ConfigMap and the default ServiceAccount;
 only environment-owned resources may be removed.
 */}}
-{{/*
-Guardrail defaults for a pool namespace. They live here as well as in values.yaml
-because `helm upgrade --reuse-values` replays the values a release was installed
-with: a release installed before the pool existed has no
-agentenv.local.pool subtree, and the chart defaults never reach it. The numbers
-match render.RenderDedicatedScope and cover a 2 CPU / 4 Gi environment including
-its init containers.
-*/}}
-{{- define "kubecube.agentenvLocalPoolQuotaDefault" -}}
-pods: "20"
-requests.cpu: "4"
-requests.memory: "8Gi"
-limits.cpu: "8"
-limits.memory: "16Gi"
-persistentvolumeclaims: "4"
-services.loadbalancers: "0"
-{{- end -}}
-
-{{- define "kubecube.agentenvLocalPoolLimitRangeDefault" -}}
-default:
-  cpu: "500m"
-  memory: "1Gi"
-defaultRequest:
-  cpu: "100m"
-  memory: "256Mi"
-max:
-  cpu: "4"
-  memory: "8Gi"
-{{- end -}}
-
 {{- define "kubecube.agentenvLocalPoolRoleRules" -}}
 # The verbs are exactly what platform/local_service.go's pool branch authorizes:
 # it admits GET/PATCH/DELETE on localPoolListable, plus pods/proxy. `create` is

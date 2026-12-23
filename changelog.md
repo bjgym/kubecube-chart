@@ -30,20 +30,7 @@
   kube-apiserver Pod proxy; because NetworkPolicy rules union, the MCP/LLM proxy
   port is admitted only to the release namespace's `kubecube.io/app: agentenv`
   Pods, and the check fails if it is widened to a namespace, an `ipBlock` or an
-  unlabelled peer.
-- make the pool key and its guardrails safe to arrive by upgrade: a release
-  installed before the pool existed carries no `agentenv.local.namespacePool`
-  and no `agentenv.local.pool` subtree, and `helm upgrade --reuse-values`
-  replays exactly those values, so the chart defaults never reach the render.
-  An absent pool key now falls back to the chart default instead of refusing the
-  upgrade that introduces the pool, the quota/limit-range defaults are applied
-  from the template when the subtree is missing, and a nil pool subtree no longer
-  aborts the render. Values that are explicitly supplied but unusable — the empty
-  string, an empty list, an empty entry, a duplicate, the source workspace, an
-  illegal or over-long name — are still refused with a message naming the
-  setting. `hack/verify-agentenv-local.sh` renders that legacy shape
-  (`upgrade-legacy`, agentenv on and no pool key) and asserts it provisions the
-  default pool, so the pre-pool release that this release upgrades is covered. The pool is provisioned only in
+  unlabelled peer. The pool is provisioned only in
   local mode; explicit AK/SK and `agentenv.local.enabled: false` render no pool
   at all, and an already-provisioned one is kept by its resource policy rather
   than deleted. `hack/verify-agentenv-local.sh` now also asserts the pool
