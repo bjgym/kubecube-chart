@@ -1,5 +1,13 @@
 # v1.8.3
 
+## Fix
+- re-release 1.1.44: the pool's Pod Proxy source now fails closed. The backend
+  (agentenv c4920c4) drops a pooled environment's envd/noVNC ingress entirely when
+  `AGENTENV_POOL_PROXY_SOURCE_CIDRS` is unset, instead of keeping the former
+  port-only rule, so an unconfigured install cannot silently admit every source.
+  The chart already rendered no variable in that case; this release ships the
+  backend fix and the same values contract.
+
 ## Feature
 - add the local dedicated-namespace pool for `dedicated_ns` and AI working
   environments: `agentenv.local.namespacePool` defaults to
