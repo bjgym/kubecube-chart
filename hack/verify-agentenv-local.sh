@@ -93,6 +93,13 @@ render "$workdir/single-pool.yaml" \
 render "$workdir/no-netpol.yaml" \
   --set-string global.componentsEnable.agentenv=true \
   --set-string agentenv.local.pool.networkPolicy.enabled=false
+# The control-plane Pod Proxy source. An explicit value must reach the backend as
+# the comma-separated AGENTENV_POOL_PROXY_SOURCE_CIDRS; without one (no cluster to
+# look up in an offline render) the variable must be absent, so a pooled
+# environment's envd port stays closed rather than opening to every source.
+render "$workdir/proxy-cidr.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set-string 'agentenv.local.pool.proxySourceCIDRs={10.9.9.9/32,10.9.9.10/32}'
 
 if helm template "$RELEASE" "$CHART" -n kubecube-system \
   --set-string global.componentsEnable.agentenv=true \
@@ -533,6 +540,18 @@ check_pool(load('upgrade.yaml'), 'upgrade-pool', DEFAULT_POOL)
 check_pool(load('custom-pool.yaml'), 'custom-pool', ['pool-a', 'pool-b'])
 check_pool(load('single-pool.yaml'), 'single-pool', ['pool-only'])
 check_pool(load('no-netpol.yaml'), 'no-netpol', DEFAULT_POOL, want_netpol=False)
+# The control-plane Pod Proxy source is the only way a pooled environment's envd
+# becomes reachable through the apiserver. It must be explicit or auto-detected,
+# never a port-only rule, and never omitted silently.
+proxy = load('proxy-cidr.yaml')
+proxy_env = container_env(deployment(proxy)['spec']['template']['spec'])
+if proxy_env.get('AGENTENV_POOL_PROXY_SOURCE_CIDRS', {}).get('value') != '10.9.9.9/32,10.9.9.10/32':
+    fail('proxy-cidr: AGENTENV_POOL_PROXY_SOURCE_CIDRS %r, want the configured CSV'
+         % proxy_env.get('AGENTENV_POOL_PROXY_SOURCE_CIDRS', {}).get('value'))
+for name, docs in (('local', local), ('unowned', unowned), ('upgrade', upgrade)):
+    env = container_env(deployment(docs)['spec']['template']['spec'])
+    if 'AGENTENV_POOL_PROXY_SOURCE_CIDRS' in env:
+        fail('%s: an offline render with no cluster lookup must not invent a control-plane source' % name)
 # Explicit AK/SK and local.enabled=false are the two ways to leave local mode. Neither may
 # provision a pool: the identities that would use it are not rendered either.
 pool_off = [

@@ -373,6 +373,23 @@ administrators, which can be onboarded into a project later and keeps that
 ownership on upgrades. `agentenv.local.enabled: false` turns the local identity
 off while leaving explicit AK/SK mode available.
 
+`agentenv.local.pool.proxySourceCIDRs` names the control-plane addresses the
+kube-apiserver's Pod Proxy connects from, and reaches the backend as the
+comma-separated `AGENTENV_POOL_PROXY_SOURCE_CIDRS`. It exists because the
+apiserver runs with `hostNetwork`: a pooled environment's NetworkPolicy can
+admit envd (18080) and noVNC (6080) to it only as an address range, since no
+namespace or pod selector can name it. Leave the list empty during an install
+and the chart auto-detects the `InternalIP` of every control-plane node as `/32`;
+set it explicitly when the render has no cluster to look up (an offline
+`helm template`) or when the apiserver is reached through another address. When
+neither is available the value stays empty and a pooled environment receives no
+Pod Proxy ingress at all, so its envd port stays closed instead of open to every
+source: an unreachable seed is a visible failure, a port-only rule is a silent
+hole. Nothing here hardcodes a cluster network — the addresses come from the
+cluster being installed or from the operator. A deployment without the pool
+(AgentEnv off, explicit AK/SK, or `agentenv.local.enabled: false`) never renders
+the variable.
+
 The pool is provisioned only in local mode; it exists to give a local
 `dedicated_ns` or AI working environment a place to land, and it is bound to the
 `agentenv-orchestrator` ServiceAccount that only local mode renders. Explicit

@@ -596,6 +596,20 @@ agentenv:
       # existing namespace with the same name is never adopted.
       tenant: ""
       project: ""
+    # Control-plane source ranges for the kube-apiserver's Pod Proxy, as a
+    # comma-separated CIDR list passed to the backend as
+    # AGENTENV_POOL_PROXY_SOURCE_CIDRS. A pooled environment's per-environment
+    # NetworkPolicy admits envd/noVNC only from these addresses: the apiserver runs
+    # with hostNetwork, so it can only be named as an address range.
+    #
+    # Leave empty to auto-detect the InternalIP of every control-plane node (/32).
+    # Set it explicitly when the render has no cluster to look up (offline
+    # `helm template`) or when the apiserver is reached through another address.
+    # When neither is available the value stays empty and a pooled environment gets
+    # no Pod Proxy ingress at all: envd stays closed rather than open to every
+    # source, because a port-only rule is exactly the hole this setting removes.
+    # This never hardcodes a cluster network.
+    #
     # Integer-owned workspaces for local dedicated_ns and AI working
     # environments. Provisioned only in local mode: explicit AK/SK and
     # agentenv.local.enabled=false render no pool, and every pool object carries
@@ -615,6 +629,19 @@ agentenv:
       - agentenv-isolated-0
       - agentenv-isolated-1
     pool:
+      # Control-plane source ranges the kube-apiserver Pod Proxy connects from,
+      # comma-separated CIDRs, passed to the backend as
+      # AGENTENV_POOL_PROXY_SOURCE_CIDRS. A pooled environment's NetworkPolicy admits
+      # envd (18080) and noVNC (6080) only from these addresses, because the apiserver
+      # runs with hostNetwork and can only be named as an address range.
+      #
+      # Empty auto-detects the InternalIP of every control-plane node as /32. Set it
+      # explicitly when the render has no cluster to look up (offline `helm template`)
+      # or when the apiserver is reached through another address. When neither is
+      # available the value stays empty and a pooled environment gets no Pod Proxy
+      # ingress at all: the envd port stays closed rather than open to every source.
+      # Never hardcode a cluster network here.
+      proxySourceCIDRs: []
       # Per-pool-namespace guardrails; defaults match render.RenderDedicatedScope
       # and cover a 2 CPU / 4 Gi environment including its init containers. The
       # pool Role separately carries the cleanup whitelist (list of the

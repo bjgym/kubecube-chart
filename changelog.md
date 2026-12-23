@@ -30,7 +30,22 @@
   kube-apiserver Pod proxy; because NetworkPolicy rules union, the MCP/LLM proxy
   port is admitted only to the release namespace's `kubecube.io/app: agentenv`
   Pods, and the check fails if it is widened to a namespace, an `ipBlock` or an
-  unlabelled peer. The pool is provisioned only in
+  unlabelled peer.
+- name the control-plane Pod Proxy source explicitly:
+  `agentenv.local.pool.proxySourceCIDRs` reaches the backend as the
+  comma-separated `AGENTENV_POOL_PROXY_SOURCE_CIDRS`, and a pooled environment's
+  per-environment policy admits envd (18080) and noVNC (6080) only from those
+  addresses. The apiserver runs with `hostNetwork`, so it can only be named as an
+  address range; a port-only rule is what let any Pod open a session on another
+  environment's envd. Empty auto-detects every control-plane node's `InternalIP`
+  as `/32` through `lookup`, an explicit list wins over detection for an offline
+  render or an apiserver reached through another address, and when neither yields
+  an address the variable is not rendered at all: the port stays closed rather
+  than open to every source, so a misconfigured install fails at seed instead of
+  silently widening the tenant boundary. A deployment without the pool renders
+  no variable, and no cluster network is hardcoded. `hack/verify-agentenv-local.sh`
+  asserts the explicit list propagates and that an offline render invents no
+  source; a mutation that hardcodes `0.0.0.0/0` fails four checks. The pool is provisioned only in
   local mode; explicit AK/SK and `agentenv.local.enabled: false` render no pool
   at all, and an already-provisioned one is kept by its resource policy rather
   than deleted. `hack/verify-agentenv-local.sh` now also asserts the pool

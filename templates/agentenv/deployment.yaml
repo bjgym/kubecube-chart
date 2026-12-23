@@ -84,6 +84,11 @@ spec:
               value: {{ include "kubecube.agentenvLocalCluster" . | quote }}
             - name: AGENTENV_LOCAL_NAMESPACE_POOL
               value: {{ include "kubecube.agentenvLocalNamespacePool" . | quote }}
+            {{- $proxyCIDRs := include "kubecube.agentenvPoolProxySourceCIDRs" . }}
+            {{- if $proxyCIDRs }}
+            - name: AGENTENV_POOL_PROXY_SOURCE_CIDRS
+              value: {{ $proxyCIDRs | quote }}
+            {{- end }}
             {{- end }}
             - name: CUBE_URL
               value: {{ include "kubecube.agentenvCubeURL" . | quote }}
