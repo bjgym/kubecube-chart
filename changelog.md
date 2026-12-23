@@ -1,6 +1,36 @@
 # v1.8.3
 
-## Fix
+## Feature
+- add the local dedicated-namespace pool for `dedicated_ns` and AI working
+  environments: `agentenv.local.namespacePool` defaults to
+  `agentenv-isolated-0` and `agentenv-isolated-1` and is passed to the backend as
+  comma-separated `AGENTENV_LOCAL_NAMESPACE_POOL`. Helm pre-provisions each
+  pool namespace with a separate namespaced Role/RoleBinding, a ResourceQuota
+  sized for a 2 CPU / 4 Gi environment including init containers, a LimitRange
+  and a default-deny NetworkPolicy baseline that keeps envd seed, DNS and the
+  AgentEnv LLM proxy reachable. The pool Role carries a separate cleanup
+  whitelist (list of environment resources and deletion of leftover runtime
+  Pods) so a namespace cannot be reused while a previous tenant's resources
+  remain; Kubernetes-managed defaults such as `kube-root-ca.crt` and the
+  default ServiceAccount are not environment leftovers. The shared
+  `agentenv-workloads` Role is not expanded, and users still authorize against
+  that source space or the AI group UID; they cannot choose a pool namespace.
+  Pool namespaces are hidden from the space selector, retained with
+  `helm.sh/resource-policy: keep`, and refused for adoption when an unrelated
+  namespace with the same name already exists. The pool is provisioned only in
+  local mode; explicit AK/SK and `agentenv.local.enabled: false` render no pool
+  at all, and an already-provisioned one is kept by its resource policy rather
+  than deleted. `hack/verify-agentenv-local.sh` now also asserts the pool
+  contract itself: exact configured names in order, the pool marker and retain
+  annotation, the hidden platform labels, one Role/RoleBinding bound only to
+  `agentenv-orchestrator`, the quota/LimitRange, the default-deny policy that
+  still admits envd seed, noVNC, DNS and the LLM proxy, the cleanup whitelist
+  (list on every whitelisted resource, delete on Pods) without wildcard or
+  namespace/cluster RBAC, and the matching `AGENTENV_LOCAL_NAMESPACE_POOL`
+  value. It covers the default, a customized pool, a single-name pool, the
+  disabled-network-policy switch and the refused empty/duplicate/source/invalid
+  lists, so the malformed-pool, AK/SK, local-off, component-off and upgrade
+  renders can no longer drift silently.
 - restore `create` on every AgentEnv local-orchestrator resource the client
   creates with server-side-apply PATCH: Kubernetes checks both `create` and
   `patch` when PATCH creates an absent object, so removing `create` made the

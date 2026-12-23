@@ -275,3 +275,104 @@ none
 {{- end -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+The dedicated-namespace pool used by local dedicated_ns and AI working
+environments. It is an explicit list of namespaces Helm pre-provisions; the
+backend receives it as AGENTENV_LOCAL_NAMESPACE_POOL (comma separated) and may
+only place dedicated environments there. Shared environments still use
+agentenv.local.namespace.
+*/}}
+{{- define "kubecube.agentenvLocalNamespacePool" -}}
+{{- $raw := .Values.agentenv.local.namespacePool -}}
+{{- if kindIs "string" $raw -}}
+{{- $raw = splitList "," $raw -}}
+{{- end -}}
+{{- if not $raw -}}
+{{- fail "agentenv.local.namespacePool must name at least one dedicated workspace namespace when local mode is enabled" -}}
+{{- end -}}
+{{- $source := include "kubecube.agentenvLocalNamespace" . -}}
+{{- $seen := dict -}}
+{{- $out := list -}}
+{{- range $raw -}}
+{{- $name := trim (toString .) -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $name) -}}
+{{- fail (printf "agentenv.local.namespacePool contains invalid namespace name %q" $name) -}}
+{{- end -}}
+{{- if eq $name $source -}}
+{{- fail (printf "agentenv.local.namespacePool must not include the source workspace %q" $source) -}}
+{{- end -}}
+{{- if hasKey $seen $name -}}
+{{- fail (printf "agentenv.local.namespacePool contains duplicate namespace %q" $name) -}}
+{{- end -}}
+{{- $_ := set $seen $name true -}}
+{{- $out = append $out $name -}}
+{{- end -}}
+{{- join "," $out -}}
+{{- end -}}
+
+{{/*
+The namespaced Role rules the local orchestrator ServiceAccount gets in the
+source workspace and in every pre-provisioned dedicated namespace. These are
+the exact resources local_service.go allows; the create verb is required
+because Kubernetes authorizes a server-side-apply PATCH that creates an absent
+object as both create and patch. Keep this list identical in every pool
+namespace.
+*/}}
+{{- define "kubecube.agentenvLocalRoleRules" -}}
+- apiGroups: [""]
+  resources: [services, configmaps, secrets, persistentvolumeclaims]
+  verbs: [get, create, patch, delete]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list]
+- apiGroups: [""]
+  resources: [pods/proxy]
+  verbs: [get, create, update]
+- apiGroups: [apps]
+  resources: [deployments, statefulsets, daemonsets]
+  verbs: [get, create, patch, delete]
+- apiGroups: [batch]
+  resources: [jobs]
+  verbs: [get, create, patch, delete]
+- apiGroups: [networking.k8s.io]
+  resources: [networkpolicies, ingresses]
+  verbs: [get, create, patch, delete]
+- apiGroups: [app.kubecube.io]
+  resources: [agentenvironments]
+  verbs: [get, create, patch, delete]
+{{- end -}}
+
+{{/*
+Pool namespaces additionally allow listing the whitelisted environment
+resources plus deleting leftover runtime Pods. The backend uses that to verify
+a pool namespace is completely empty before it can be reused, so a previous
+tenant/environment can never leak resources into the next one. This list is
+deliberately separate from the shared-workspace rules above: the shared
+agentenv-workloads Role is not expanded. Cleanup must ignore Kubernetes-managed
+defaults such as the kube-root-ca.crt ConfigMap and the default ServiceAccount;
+only environment-owned resources may be removed.
+*/}}
+{{- define "kubecube.agentenvLocalPoolRoleRules" -}}
+- apiGroups: [""]
+  resources: [services, configmaps, secrets, persistentvolumeclaims]
+  verbs: [get, list, create, patch, delete]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list, delete]
+- apiGroups: [""]
+  resources: [pods/proxy]
+  verbs: [get, create, update]
+- apiGroups: [apps]
+  resources: [deployments, statefulsets, daemonsets]
+  verbs: [get, list, create, patch, delete]
+- apiGroups: [batch]
+  resources: [jobs]
+  verbs: [get, list, create, patch, delete]
+- apiGroups: [networking.k8s.io]
+  resources: [networkpolicies, ingresses]
+  verbs: [get, list, create, patch, delete]
+- apiGroups: [app.kubecube.io]
+  resources: [agentenvironments]
+  verbs: [get, list, create, patch, delete]
+{{- end -}}

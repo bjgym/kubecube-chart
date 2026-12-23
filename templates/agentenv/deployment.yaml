@@ -82,6 +82,8 @@ spec:
               value: {{ include "kubecube.agentenvLocalNamespace" . | quote }}
             - name: AGENTENV_LOCAL_CLUSTER
               value: {{ include "kubecube.agentenvLocalCluster" . | quote }}
+            - name: AGENTENV_LOCAL_NAMESPACE_POOL
+              value: {{ include "kubecube.agentenvLocalNamespacePool" . | quote }}
             {{- end }}
             - name: CUBE_URL
               value: {{ include "kubecube.agentenvCubeURL" . | quote }}

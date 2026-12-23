@@ -575,7 +575,8 @@ agentenv:
   # secretKey are both empty, agentenv uses the dedicated agentenv-orchestrator
   # ServiceAccount and its Projected rotating token instead of a KubeCube OpenAPI
   # key. An explicit AK/SK pair selects the legacy mode and takes precedence.
-  # Only space_shared environments in the local pivot cluster are accepted.
+  # In local mode space_shared environments use agentenv-workloads; dedicated_ns
+  # and AI working environments use an exclusive namespace from namespacePool.
   local:
     enabled: true
     namespace: agentenv-workloads
@@ -595,6 +596,55 @@ agentenv:
       # existing namespace with the same name is never adopted.
       tenant: ""
       project: ""
+    # Integer-owned workspaces for local dedicated_ns and AI working
+    # environments. Provisioned only in local mode: explicit AK/SK and
+    # agentenv.local.enabled=false render no pool, and every pool object carries
+    # helm.sh/resource-policy=keep, so a namespace in use survives a mode switch
+    # or an uninstall. A name is exclusive to one environment and may not repeat
+    # the source workspace; the list is validated before anything is applied.
+    # Helm pre-provisions each namespace with its own namespaced
+    # Role/RoleBinding, ResourceQuota, LimitRange and isolation NetworkPolicy;
+    # the backend receives the comma-separated list as
+    # AGENTENV_LOCAL_NAMESPACE_POOL and must allocate one environment per
+    # namespace atomically. Users never choose a pool namespace: accessibility is
+    # authorized against agentenv-workloads (or the AI group UID) and this list
+    # is internal to agentenv. Each namespace is platform-owned and hidden from
+    # the console space selector, and is retained across disable/switch/uninstall
+    # with the same safe adoption check as the source workspace.
+    namespacePool:
+      - agentenv-isolated-0
+      - agentenv-isolated-1
+    pool:
+      # Per-pool-namespace guardrails; defaults match render.RenderDedicatedScope
+      # and cover a 2 CPU / 4 Gi environment including its init containers. The
+      # pool Role separately carries the cleanup whitelist (list of the
+      # environment resources) so a namespace is never reused until it is clean;
+      # Kubernetes-managed defaults such as kube-root-ca.crt and the default
+      # ServiceAccount are not environment leftovers and must not be deleted.
+      quota:
+        pods: "20"
+        requests.cpu: "4"
+        requests.memory: "8Gi"
+        limits.cpu: "8"
+        limits.memory: "16Gi"
+        persistentvolumeclaims: "4"
+        services.loadbalancers: "0"
+      limitRange:
+        default:
+          cpu: "500m"
+          memory: "1Gi"
+        defaultRequest:
+          cpu: "100m"
+          memory: "256Mi"
+        max:
+          cpu: "4"
+          memory: "8Gi"
+      networkPolicy:
+        # Default-deny baseline per pool namespace. The per-environment policy
+        # agentenv renders adds the narrow same-env, DNS, LLM-proxy and
+        # template-specific allowances; this baseline also allows the shared
+        # DNS/agentenv paths so envd seed and AI environments are not cut off.
+        enabled: true
   # Dedicated container listener serving /llm/* and the environment-scoped /mcp gateway
   # for Runtime Pods, so pod NetworkPolicy egress does not expose the REST API on port 8080.
   llmProxyPort: 8081
