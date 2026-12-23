@@ -1,6 +1,11 @@
 # v1.8.3
 
 ## Fix
+- Chart 1.1.39 merges the workspace hotplug monitoring, Alertmanager/alertconfig
+  and ingress Service fixes with Gitee's image updates (cube v1.8.3, frontend
+  v1.3.7-multi, AgentEnv v0.1.2, Ubuntu runtime v0.1.2, netmgmt v0.1.1) and
+  netmgmt policy profiles; both trees had independently reached 1.1.38 with
+  different content, so the merged chart takes the next patch version.
 - make the bundled ingress controller's Service type configurable through
   `global.ingressControllerServiceType` (default stays `LoadBalancer`), so an
   installation with no cloud load balancer can select `NodePort` instead of
