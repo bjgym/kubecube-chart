@@ -1,5 +1,11 @@
 # v1.8.3
 
+## Fix
+- make the bundled ingress controller's Service type configurable through
+  `global.ingressControllerServiceType` (default stays `LoadBalancer`), so an
+  installation with no cloud load balancer can select `NodePort` instead of
+  leaving the Service pending forever
+
 ## Feature
 - document what the agentenv platform identity needs from KubeCube: `list
   resourcegroups` in group namespaces for the anchor template-policy checks and
