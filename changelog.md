@@ -31,6 +31,10 @@
   main release and point the monitoring addon's Alertmanager CR at it with
   `useExistingSecret`/`configSecret`; this avoids the addon chart's
   pre-install-only Secret hook, so every Helm upgrade maintains the config
+- allow the warden's alertconfig controller to watch and materialize
+  `AlertmanagerConfig` objects (get/list/watch on the source, create/update/
+  delete for space copies); without this the controller logged a continuous
+  Forbidden informer error
 
 ## Feature
 - document what the agentenv platform identity needs from KubeCube: `list

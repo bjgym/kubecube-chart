@@ -227,4 +227,10 @@ rules:
   - apiGroups: [monitoring.kubecube.io]
     resources: [dashboards]
     verbs: [create, delete, get, patch, update]
+  # The alertconfig controller materializes project AlertmanagerConfigs into
+  # their spaces: it reads and watches the source kind, then creates, updates,
+  # and deletes the copies. No patch or collection operations are used.
+  - apiGroups: [monitoring.coreos.com]
+    resources: [alertmanagerconfigs]
+    verbs: [create, delete, get, list, update, watch]
 {{- end }}
