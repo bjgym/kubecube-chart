@@ -5,6 +5,14 @@
   `global.ingressControllerServiceType` (default stays `LoadBalancer`), so an
   installation with no cloud load balancer can select `NodePort` instead of
   leaving the Service pending forever
+- point the hotplug monitoring and logseer components at the project's
+  published images: Alertmanager and Prometheus use
+  `docker.io/kubecube/alertmanager:v0.21.0` and
+  `docker.io/kubecube/prometheus:v2.26.1`, the Alertmanager pre-install secret
+  hook uses the amd64 `docker.io/kubecube/kubectl-tools:1.21.0` instead of an
+  arm64-specific tag, and logseer uses
+  `docker.io/kubecube/logseer:v2.3.0` and `logseer-tools:v2.3.0`. The legacy
+  bitnami tags and the `hub.c.163.com` images are no longer pullable
 
 ## Feature
 - document what the agentenv platform identity needs from KubeCube: `list

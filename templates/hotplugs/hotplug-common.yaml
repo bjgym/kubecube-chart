@@ -13,11 +13,23 @@ spec:
           type: NodePort
           nodePort: 32200
     - env: |
+        alertmanager:
+          alertmanagerSpec:
+            image:
+              repository: docker.io/kubecube/alertmanager
+              tag: v0.21.0
+          secret:
+            image:
+              repository: docker.io/kubecube/kubectl-tools
+              tag: "1.21.0"
         grafana:
           enabled: false
         prometheus:
           enabled: "{{ .Values.global.hotPlugEnable.common.monitoring }}"
           prometheusSpec:
+            image:
+              repository: docker.io/kubecube/prometheus
+              tag: v2.26.1
             externalLabels:
               cluster: {{ "{{.cluster}}" | quote }}
             remoteWrite:
@@ -34,7 +46,11 @@ spec:
       namespace: kubecube-monitoring
       pkgName: thanos-3.18.0.tgz
       status: "{{ .Values.global.hotPlugEnable.common.thanos }}"
-    - name: logseer
+    - env: |
+        images:
+          logseer_image: docker.io/kubecube/logseer:v2.3.0
+          tools_images: docker.io/kubecube/logseer-tools:v2.3.0
+      name: logseer
       namespace: logseer
       pkgName: logseer-2.3.0.tgz
       status: "{{ .Values.global.hotPlugEnable.common.logseer }}"
