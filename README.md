@@ -324,13 +324,30 @@ the console OAuth host (`kubecube.authConfig.global.host`), each with `/mcp`.
 It must be reachable from the environment's cluster; the console nginx already
 serves `/mcp`.
 
-The component also requires `agentenv.cubeServiceAccount.accessKey` and
-`secretKey` (a KubeCube user key) for the platform identity that creates the
-environment; without it the `ai-environments` API answers 503, and the anchor
-migration route answers 503. That identity also checks a bound resource
-group's template policy through KubeCube `list resourcegroups` in the member
-namespace, and the migration route reads and patches the recorded top-level
-environment resources.
+The component also supports a KubeCube user key for its platform identity:
+`agentenv.cubeServiceAccount.accessKey` and `secretKey` preserve the explicit
+legacy mode (both must be supplied together) for the platform identity that
+creates the environment and checks a bound resource group's template policy
+through KubeCube `list resourcegroups` in the member namespace; the migration
+route reads and patches the recorded top-level environment resources. When both
+are empty (the default), AgentEnv uses the local pivot-cluster mode instead:
+the backend runs as the dedicated `agentenv-orchestrator` ServiceAccount, whose
+Projected and rotated token is mounted only in the backend Pod at the standard
+`/var/run/secrets/kubernetes.io/serviceaccount` path, and whose minimal Role is
+bound in the dedicated `agentenv-workloads` namespace. It supports only
+`space_shared` environments in the local pivot cluster; requests must pass
+KubeCube's existing authentication and target-space authorization, and another
+business namespace is never silently redirected to this shared workspace.
+`AGENTENV_LOCAL_NAMESPACE` and `AGENTENV_LOCAL_CLUSTER` select that workspace.
+Set both `agentenv.local.workspace.tenant` and
+`agentenv.local.workspace.project` to label `agentenv-workloads` as that
+project's real KubeCube space (`kubecube.io/namespace-owner: project-<project>`,
+`kubecube.io/namespace-tenant`, `kubecube.io/namespace-level: space`), so real
+platform users in the tenant/project can select it without cross-tenant access;
+leave both empty for an unowned platform namespace selectable by platform
+administrators, which can be onboarded into a project later and keeps that
+ownership on upgrades. `agentenv.local.enabled: false` turns the local identity
+off while leaving explicit AK/SK mode available.
 
 `kubecube.env.agentenvGroupMCPURL` names the public environment MCP endpoint
 advertised by the session's `agent_environment` tool; empty derives it from

@@ -1,0 +1,96 @@
+{{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
+{{- $mode := include "kubecube.agentenvCredentialMode" . }}
+{{- include "kubecube.agentenvLocalWorkspaceOwnership" . }}
+{{- $namespace := include "kubecube.agentenvLocalNamespace" . }}
+{{- $tenant := trim (default "" .Values.agentenv.local.workspace.tenant) }}
+{{- $project := trim (default "" .Values.agentenv.local.workspace.project) }}
+{{- $existing := lookup "v1" "Namespace" "" $namespace }}
+{{- $existingLabels := dict }}
+{{- if and $existing $existing.metadata $existing.metadata.labels }}
+{{- $existingLabels = $existing.metadata.labels }}
+{{- end }}
+{{- $owned := and $tenant $project }}
+{{- if not $owned }}
+{{- $existingOwner := index $existingLabels "kubecube.io/namespace-owner" | default "" }}
+{{- $existingTenant := index $existingLabels "kubecube.io/namespace-tenant" | default "" }}
+{{- $existingLevel := index $existingLabels "kubecube.io/namespace-level" | default "" }}
+{{- if and (hasPrefix "project-" $existingOwner) $existingTenant (eq $existingLevel "space") }}
+{{- $tenant = $existingTenant }}
+{{- $project = trimPrefix "project-" $existingOwner }}
+{{- end }}
+{{- end }}
+{{- if or (eq $mode "local") $existing }}
+# agentenv-workloads is the one namespace the local orchestrator ServiceAccount
+# is bound in. The ownership labels are the space model KubeCube reads for a
+# project's spaces (ownership.SpaceLabels): a real platform user who belongs to
+# that tenant/project can select it, and no other tenant can. When no labels are
+# set the namespace stays unowned and only a platform administrator can select
+# it; an ownership written later by the platform is preserved on upgrades.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv
+    {{- if and $tenant $project }}
+    kubecube.io/namespace-owner: {{ printf "project-%s" $project | quote }}
+    kubecube.io/namespace-tenant: {{ $tenant | quote }}
+    kubecube.io/namespace-level: space
+    {{- end }}
+{{- end }}
+{{- if eq $mode "local" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "kubecube.agentenvLocalServiceAccountName" . }}
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv
+    kubecube.io/component: agentenv-orchestrator
+rules:
+  # The environment resources the local orchestrator renders into the one
+  # workspace namespace: runtime Deployment/StatefulSet/DaemonSet, Services,
+  # Secrets, ConfigMaps, PVCs, NetworkPolicies, preview Ingresses and the
+  # AgentEnvironment anchor. It cannot create Namespaces, Roles or
+  # ClusterRoleBindings, and no rule carries a wildcard.
+  - apiGroups: [""]
+    resources: [services, configmaps, secrets, persistentvolumeclaims]
+    verbs: [get, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/proxy]
+    verbs: [get, create]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [get, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies, ingresses]
+    verbs: [get, create, update, patch, delete]
+  - apiGroups: [app.kubecube.io]
+    resources: [agentenvironments]
+    verbs: [get, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "kubecube.agentenvLocalServiceAccountName" . }}
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv
+    kubecube.io/component: agentenv-orchestrator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "kubecube.agentenvLocalServiceAccountName" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "kubecube.agentenvLocalServiceAccountName" . }}
+    namespace: {{ template "kubecube.namespace" . }}
+{{- end }}
+{{- end }}

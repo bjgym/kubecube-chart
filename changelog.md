@@ -1,6 +1,19 @@
 # v1.8.3
 
 ## Fix
+- add the default AgentEnv local pivot-cluster service identity mode: when no
+  explicit `agentenv.cubeServiceAccount` AK/SK pair is configured, the
+  `agentenv` backend runs as the dedicated `agentenv-orchestrator`
+  ServiceAccount with its Projected, rotated token mounted only at the standard
+  in-cluster path; the token is bound by a minimal namespaced Role in
+  `agentenv-workloads` (no Namespace creation, no ClusterRole/RoleBinding, no
+  wildcard, no platform-admin grant). Explicit AK/SK deployments keep the
+  legacy key-exchange mode; the local mode accepts only local pivot-cluster
+  `space_shared` placement, passes `AGENTENV_LOCAL_NAMESPACE` and
+  `AGENTENV_LOCAL_CLUSTER` to the backend, and preserves a platform-written
+  workspace ownership label set across upgrades. `agentenv.local.workspace`
+  tenant/project labels make the workspace selectable as a real project space
+  without sharing it across tenants.
 - make the bundled ingress controller's Service type configurable through
   `global.ingressControllerServiceType` (default stays `LoadBalancer`), so an
   installation with no cloud load balancer can select `NodePort` instead of

@@ -1,5 +1,6 @@
-{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") }}
+{{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
+{{- $mode := include "kubecube.agentenvCredentialMode" . -}}
 {{- $pipelineCachePVC := .Values.agentenv.pipeline.cache.existingClaim -}}
 {{- if and (not $pipelineCachePVC) .Values.agentenv.pipeline.cache.enabled -}}
 {{- $pipelineCachePVC = "agentenv-build-cache" -}}
@@ -22,7 +23,11 @@ spec:
         kubecube.io/app: agentenv
         app: agentenv
     spec:
+      {{- if eq $mode "local" }}
+      serviceAccountName: {{ include "kubecube.agentenvLocalServiceAccountName" . }}
+      {{- else }}
       serviceAccountName: agentenv
+      {{- end }}
       automountServiceAccountToken: false
       {{- with (default .Values.global.nodeSelector .Values.agentenv.nodeSelector) }}
       nodeSelector:
@@ -72,6 +77,12 @@ spec:
               value: {{ ternary "true" "false" (.Values.agentenv.allowPrivateLLMUpstream | default false) | quote }}
             - name: PIVOT_CLUSTER
               value: {{ default (default "pivot-cluster" .Values.warden.containers.warden.args.cluster) .Values.agentenv.pivotCluster | quote }}
+            {{- if eq $mode "local" }}
+            - name: AGENTENV_LOCAL_NAMESPACE
+              value: {{ include "kubecube.agentenvLocalNamespace" . | quote }}
+            - name: AGENTENV_LOCAL_CLUSTER
+              value: {{ include "kubecube.agentenvLocalCluster" . | quote }}
+            {{- end }}
             - name: CUBE_URL
               value: {{ include "kubecube.agentenvCubeURL" . | quote }}
             - name: CUBE_CA_FILE
@@ -137,6 +148,7 @@ spec:
                   name: {{ $secretName }}
                   key: ENC_KEY
                   optional: true
+            {{- if eq $mode "explicit" }}
             - name: CUBE_SERVICE_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
@@ -149,6 +161,7 @@ spec:
                   name: {{ $secretName }}
                   key: CUBE_SERVICE_SECRET_KEY
                   optional: true
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz
@@ -174,6 +187,14 @@ spec:
             - name: cube-ca
               mountPath: /etc/cube-tls
               readOnly: true
+            {{- if eq $mode "local" }}
+            # Projected and rotated by kubelet at the standard in-cluster path.
+            # Only this backend Deployment mounts it; runtime environment Pods
+            # are rendered token-less by agentenv (automountServiceAccountToken: false).
+            - name: agentenv-orchestrator-token
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+            {{- end }}
       volumes:
         - name: cube-ca
           secret:
@@ -181,5 +202,23 @@ spec:
             items:
               - key: ca.crt
                 path: ca.crt
+        {{- if eq $mode "local" }}
+        - name: agentenv-orchestrator-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  expirationSeconds: {{ .Values.agentenv.local.tokenExpirationSeconds | default 3600 | int }}
+                  path: token
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        fieldPath: metadata.namespace
+        {{- end }}
 ---
 {{- end }}

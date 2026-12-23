@@ -218,3 +218,60 @@ name, and cube's auto-generated certificate is issued for
 agentenv-secrets
 {{- end -}}
 {{- end -}}
+
+{{/*
+AgentEnv is a pivot-side optional component, rendered only when both its own
+switch and kubecube are enabled.
+*/}}
+{{- define "kubecube.agentenvEnabled" -}}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end -}}
+
+{{/*
+AgentEnv's service credential mode:
+  explicit - the operator supplied cubeServiceAccount.accessKey and secretKey
+  local    - no explicit AK/SK, so the dedicated ServiceAccount token is used
+  none     - local orchestration was explicitly turned off and no AK/SK is set
+
+A half-set AK/SK pair is refused instead of silently falling back: one empty
+key is a configuration mistake, not a choice of mode.
+*/}}
+{{- define "kubecube.agentenvCredentialMode" -}}
+{{- $ak := trim (default "" .Values.agentenv.cubeServiceAccount.accessKey) -}}
+{{- $sk := trim (default "" .Values.agentenv.cubeServiceAccount.secretKey) -}}
+{{- if and $ak $sk -}}
+explicit
+{{- else if or $ak $sk -}}
+{{- fail "agentenv.cubeServiceAccount.accessKey and secretKey must be set together or both left empty" -}}
+{{- else if eq (include "kubecube.valueEnabled" .Values.agentenv.local.enabled) "true" -}}
+local
+{{- else -}}
+none
+{{- end -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvLocalNamespace" -}}
+{{- default "agentenv-workloads" .Values.agentenv.local.namespace -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvLocalServiceAccountName" -}}
+{{- default "agentenv-orchestrator" .Values.agentenv.local.serviceAccountName -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvLocalCluster" -}}
+{{- default (default (default "pivot-cluster" .Values.warden.containers.warden.args.cluster) .Values.agentenv.pivotCluster) .Values.agentenv.local.cluster -}}
+{{- end -}}
+
+{{- define "kubecube.agentenvLocalWorkspaceOwnership" -}}
+{{- $tenant := trim (default "" .Values.agentenv.local.workspace.tenant) -}}
+{{- $project := trim (default "" .Values.agentenv.local.workspace.project) -}}
+{{- if or $tenant $project -}}
+{{- if or (not $tenant) (not $project) -}}
+{{- fail "agentenv.local.workspace.tenant and project must be set together or both left empty" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

@@ -571,6 +571,28 @@ agentenv:
   # <publicBaseURL>/mcp; set this when the public URL differs from the console entry.
   mcpURL: ""
   pivotCluster: ""
+  # Local pivot-cluster orchestration. When cubeServiceAccount.accessKey and
+  # secretKey are both empty, agentenv uses the dedicated agentenv-orchestrator
+  # ServiceAccount and its Projected rotating token instead of a KubeCube OpenAPI
+  # key. An explicit AK/SK pair selects the legacy mode and takes precedence.
+  # Only space_shared environments in the local pivot cluster are accepted.
+  local:
+    enabled: true
+    namespace: agentenv-workloads
+    # Empty follows the warden's pivot cluster (pivot-cluster by default).
+    cluster: ""
+    serviceAccountName: agentenv-orchestrator
+    # Kubelet projects and rotates this token at the standard in-cluster path.
+    tokenExpirationSeconds: 3600
+    workspace:
+      # Set both to make agentenv-workloads a real project space selectable by
+      # that tenant/project's users: kubecube.io/namespace-owner=project-<project>,
+      # namespace-tenant=<tenant>, namespace-level=space. Leave both empty for an
+      # unowned platform namespace that only platform administrators can select
+      # (it can later be onboarded into a project, and later upgrades preserve
+      # those labels). The two values must be set together, never one alone.
+      tenant: ""
+      project: ""
   # Dedicated container listener serving /llm/* and the environment-scoped /mcp gateway
   # for Runtime Pods, so pod NetworkPolicy egress does not expose the REST API on port 8080.
   llmProxyPort: 8081
@@ -643,6 +665,9 @@ agentenv:
   # a lookup of the existing Secret on upgrade; set it explicitly (or use agentenv.db.existingSecret)
   # when the Secret is managed outside Helm. Empty in memory-only dev mode generates an ephemeral key.
   encKey: ""
+  # Explicit legacy platform identity (a KubeCube user's OpenAPI key). Both keys
+  # must be set together; leaving both empty selects the local
+  # agentenv-orchestrator mode above.
   cubeServiceAccount:
     accessKey: ""
     secretKey: ""
