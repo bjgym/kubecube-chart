@@ -391,6 +391,15 @@ single-name pool plus the disabled-network-policy switch, and refuses the
 malformed lists, so a pool that would not provision what the backend needs fails
 in the chart's own check rather than at the first environment create.
 
+An upgrade needs no values change to get the pool. A release installed before
+this key existed has no `agentenv.local.namespacePool` and no
+`agentenv.local.pool` subtree, and `helm upgrade --reuse-values` replays exactly
+those values rather than merging the chart's defaults, so an absent key falls
+back to `agentenv-isolated-0`/`agentenv-isolated-1` and the quota, limit-range
+and isolation-policy defaults are applied from the template. Explicitly supplied
+but unusable values — empty string, empty list, empty entry, duplicate, the
+source workspace, an illegal or over-long name — are still refused.
+
 The source `agentenv-workloads` Namespace and every pool Namespace are marked
 `helm.sh/resource-policy: keep` and retained when AgentEnv is disabled, when the
 mode switches between local and explicit AK/SK, and on Helm uninstall. The
