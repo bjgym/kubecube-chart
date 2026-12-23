@@ -24,7 +24,7 @@
   addon: the chart's jettech:v1.5.1 cannot find the Kubernetes 1.28
   admissionregistration webhook during its post-install patch hook
 - rewrite the monitoring addon's default Alertmanager route from the newer
-  `matchers` form to the `match` form accepted by the bundled
+  root `matchers` form to a child `match` route accepted by the bundled
   Prometheus Operator 0.47 / Alertmanager v0.21; otherwise the operator
   rejects the generated Secret and never creates the StatefulSet
 

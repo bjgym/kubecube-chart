@@ -22,11 +22,16 @@ spec:
             route:
               # The bundled chart default uses the newer `matchers` route form,
               # which Prometheus Operator 0.47's Alertmanager config parser
-              # cannot read. Preserve the same route semantics in the
-              # Alertmanager v0.21 `match` form.
+              # cannot read. The root route may not carry matchers at all, so
+              # move the selector into a child route in the v0.21 `match` form.
               matchers: null
-              match:
-                kubecube_io_owner: platform
+              routes:
+              - match:
+                  kubecube_io_owner: platform
+                receiver: "null"
+              - match:
+                  alertname: Watchdog
+                receiver: "null"
           secret:
             image:
               repository: docker.io/kubecube/kubectl-tools
