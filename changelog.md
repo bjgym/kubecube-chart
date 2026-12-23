@@ -35,8 +35,18 @@
   `AlertmanagerConfig` objects (get/list/watch on the source, create/update/
   delete for space copies); without this the controller logged a continuous
   Forbidden informer error
+- Chart 1.1.38 selects cube v1.8.3 to fix WebSocket upgrades through the cluster proxy, including noVNC.
 
 ## Feature
+- Chart 1.1.37 selects frontend v1.3.7-multi for runtime template copying.
+- Chart 1.1.36 uses AgentEnv and the Ubuntu runtime v0.1.2 with frontend v1.3.6-multi for provider-bound CLI catalogs, per-model Responses support and offline DSH profiles.
+- Frontend v1.3.5-multi distinguishes runtime bootstrap failures from Pod readiness and refreshes provisioning status.
+- Frontend v1.3.4-multi uses searchable workspace tenant lists for Multica and Mesh credentials.
+- Frontend v1.3.3-multi validates runtime names and checks manually entered source namespaces before provisioning.
+- Frontend v1.3.2-multi loads mock data only in mock mode so the login page can open on HTTP NodePorts without crypto.randomUUID.
+- Chart 1.1.31 pairs AgentEnv v0.1.1 with frontend v1.3.1-multi for independent Multica and Mesh configuration in environment templates.
+- Chart 1.1.30 selects netmgmt v0.1.1. Use `netmgmt.policyProfile` to verify
+  Calico or Cilium or to explicitly disable writes. The VM overlay selects Calico.
 - document what the agentenv platform identity needs from KubeCube: `list
   resourcegroups` in group namespaces for the anchor template-policy checks and
   the explicit legacy-anchor migration, plus get and patch on the recorded

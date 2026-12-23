@@ -14,7 +14,7 @@ global:
     metricServer: "true"
 
 netmgmt:
-  policyProfile: cilium-1.16-standard
+  policyProfile: cilium
 
 agentenv:
   preview:

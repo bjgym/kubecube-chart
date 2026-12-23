@@ -130,23 +130,23 @@ global:
 
   # Bare names use the hub (docker-hub.gitee.work/gitee-test).
   images:
-    frontend: frontend:v1.3.0-multi
-    kubecube: cube:v1.8.2
+    frontend: frontend:v1.3.7-multi
+    kubecube: cube:v1.8.3
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
     audit: audit:v1.2.0
     webconsole: webconsole:v1.3.0
     cloudshell: cloudshell:v1.2.6
-    netmgmt: netmgmt:v0.1.0
+    netmgmt: netmgmt:v0.1.1
     mcp: mcp:v0.1.0
-    agentenv: agentenv:v0.1.0
+    agentenv: agentenv:v0.1.2
     envd: agentenv-envd:v0.1.0
     agentenvBrowser: agentenv-browser:v0.1.0
     agentenvRuntimeNodePython: agentenv-runtime-node-python:v0.1.0
     agentenvRuntimeJava: agentenv-runtime-java:v0.1.0
     agentenvRuntimeGo: agentenv-runtime-go:v0.1.0
-    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.0
+    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.2
     agentenvPostgres: postgres:16-alpine
     agentenvCoreDNS: coredns:v1.11.1
     agentenvGit: git:2.45.2
@@ -459,9 +459,10 @@ netmgmt:
   cubeCASecret: cube-tls-secret
   # Optional TLS server name override; empty takes the host of cubeURL.
   cubeTLSServerName: ""
-  # The first write profile; verified at runtime, and read-only when it cannot
-  # be verified.
-  policyProfile: cilium-1.16-standard
+  # Verify standard NetworkPolicy enforcement on each target cluster.
+  # calico (v3.25.0), cilium (v1.16.19), readonly. The old
+  # cilium-1.16-standard name remains valid. Unverified clusters stay read-only.
+  policyProfile: cilium
   # Bounded analysis worker pool. A full pool answers 503 ANALYSIS_BUSY.
   maxConcurrentAnalyses: 4
   # Complete-list algorithm bounds (plan §5.5). Exceeding one is a refusal, not

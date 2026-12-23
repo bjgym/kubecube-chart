@@ -13,8 +13,7 @@ global:
     metricServer: "false"
 
 netmgmt:
-  # Verify the local Cilium profile before enabling policy writes.
-  policyProfile: cilium-1.16-standard
+  policyProfile: calico
 
 agentenv:
   preview:
