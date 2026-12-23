@@ -13,6 +13,10 @@
   arm64-specific tag, and logseer uses
   `docker.io/kubecube/logseer:v2.3.0` and `logseer-tools:v2.3.0`. The legacy
   bitnami tags and the `hub.c.163.com` images are no longer pullable
+- render the logagent component with `containerRuntime: containerd`, so its
+  DaemonSet mounts `/run/containerd/containerd.sock` instead of a Docker socket
+  that is absent on the control-plane node; it tolerates every node, so the
+  Docker default cannot start there
 
 ## Feature
 - document what the agentenv platform identity needs from KubeCube: `list
