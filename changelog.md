@@ -27,6 +27,10 @@
   root `matchers` form to a child `match` route accepted by the bundled
   Prometheus Operator 0.47 / Alertmanager v0.21; otherwise the operator
   rejects the generated Secret and never creates the StatefulSet
+- own the Alertmanager runtime configuration in a Helm-rendered Secret of the
+  main release and point the monitoring addon's Alertmanager CR at it with
+  `useExistingSecret`/`configSecret`; this avoids the addon chart's
+  pre-install-only Secret hook, so every Helm upgrade maintains the config
 
 ## Feature
 - document what the agentenv platform identity needs from KubeCube: `list
