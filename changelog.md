@@ -1,6 +1,13 @@
 # v1.8.3
 
 ## Fix
+- re-release 1.1.45: documents the measured Calico IPIP source in the values
+  comment and ships the version bump needed to persist
+  `agentenv.local.pool.proxySourceCIDRs` in the release. No template behaviour
+  changes; the pool still renders `AGENTENV_POOL_PROXY_SOURCE_CIDRS` only from an
+  explicit value, and an empty list keeps the pooled envd port closed.
+
+## Fix
 - re-release 1.1.44: the pool's Pod Proxy source now fails closed. The backend
   (agentenv c4920c4) drops a pooled environment's envd/noVNC ingress entirely when
   `AGENTENV_POOL_PROXY_SOURCE_CIDRS` is unset, instead of keeping the former
