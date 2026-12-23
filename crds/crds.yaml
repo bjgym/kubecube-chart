@@ -910,10 +910,10 @@ spec:
             type: object
           spec:
             description: AgentEnvironmentSpec is the identity an environment anchor
-              carries. The anchor is the one namespaced object a person declares into
-              a resource group; the runtime, services, secrets, network policy and
-              dedicated middleware of the environment are reached through its ownerReference
-              instead.
+              carries. The anchor is one namespaced object a person declares into
+              a resource group, alongside ordinary Kubernetes and custom resources;
+              the runtime, services, secrets, network policy and dedicated middleware
+              of the environment are reached through its ownerReference instead.
             properties:
               environmentId:
                 description: EnvironmentID is the id of the agentenv record this anchor
@@ -1283,6 +1283,41 @@ spec:
                   - request_restart_workload
                   - request_delete_workload
                   - agent_environment
+                  - helm_list_releases
+                  - helm_get_release
+                  - helm_release_history
+                  - helm_release_values
+                  - helm_render_release
+                  - helm_release_diff
+                  - helm_install
+                  - helm_upgrade
+                  - helm_rollback
+                  - helm_uninstall
+                  - env_describe
+                  - env_endpoints
+                  - env_reset
+                  - env_delete
+                  - env_expose
+                  - shell_exec
+                  - process_start
+                  - process_list
+                  - process_stop
+                  - service_logs
+                  - file_list
+                  - file_read
+                  - file_write
+                  - browser_navigate
+                  - browser_click
+                  - browser_type
+                  - browser_snapshot
+                  - browser_screenshot
+                  - browser_console
+                  - browser_network
+                  - browser_eval
+                  - middleware_status
+                  - middleware_query
+                  - middleware_reset_seed
+                  - middleware_mount
                   type: string
                 type: array
               ttl:
@@ -1621,8 +1656,166 @@ spec:
           spec:
             description: AgentSessionSpec defines the desired state of AgentSession
             properties:
+              approval:
+                description: Approval is the session's approval rules. Resolution
+                  is fixed by SessionApproval; an omitted approval defaults to Manual,
+                  and an explicit Deny is never lowered by a more specific rule.
+                properties:
+                  defaultAction:
+                    description: DefaultAction is the fallback when no kind or resource
+                      rule matches. An omitted value is treated as Manual.
+                    enum:
+                    - Auto
+                    - Manual
+                    - ChangeRequest
+                    - Change
+                    - Deny
+                    - Forbidden
+                    type: string
+                  kindRules:
+                    description: KindRules are rules by resource type, optionally
+                      by operation.
+                    items:
+                      description: KindApprovalRule sets the approval action for one
+                        resource type, optionally narrowed to named operations. An
+                        empty operation list covers every operation on that kind;
+                        a rule with operations is more specific than the bare kind
+                        rule.
+                      properties:
+                        action:
+                          description: Action is Auto, Manual, ChangeRequest or Deny.
+                          enum:
+                          - Auto
+                          - Manual
+                          - ChangeRequest
+                          - Change
+                          - Deny
+                          - Forbidden
+                          type: string
+                        kind:
+                          description: Kind is the resource kind, either "Deployment"
+                            or the qualified "apps/v1/Deployment".
+                          type: string
+                        operations:
+                          description: Operations narrows the rule. Empty covers every
+                            operation.
+                          items:
+                            description: 'ApprovalOperation is one action an approval
+                              rule covers. It is a string rather than a closed enum
+                              because the tool catalogue grows: a rule that names
+                              an operation is only acted on when the tool registry
+                              also knows it, and a rule naming nothing is rejected
+                              at admission.'
+                            type: string
+                          type: array
+                      required:
+                      - action
+                      - kind
+                      type: object
+                    type: array
+                  resourceRules:
+                    description: ResourceRules are rules for concrete objects, optionally
+                      by operation. A rule for one object may override a kind rule's
+                      default; an explicit Deny is never overridden.
+                    items:
+                      description: ResourceApprovalRule sets the approval action for
+                        one concrete object, optionally narrowed to named operations.
+                        The UID is what binds the exception to an instance; a replacement
+                        object needs a new rule.
+                      properties:
+                        action:
+                          description: Action is Auto, Manual, ChangeRequest or Deny.
+                          enum:
+                          - Auto
+                          - Manual
+                          - ChangeRequest
+                          - Change
+                          - Deny
+                          - Forbidden
+                          type: string
+                        apiVersion:
+                          description: APIVersion and Kind identify the type, for
+                            display and matching.
+                          type: string
+                        cluster:
+                          description: Cluster the object lives in.
+                          type: string
+                        kind:
+                          type: string
+                        name:
+                          type: string
+                        namespace:
+                          type: string
+                        operations:
+                          description: Operations narrows the rule. Empty covers every
+                            operation.
+                          items:
+                            description: 'ApprovalOperation is one action an approval
+                              rule covers. It is a string rather than a closed enum
+                              because the tool catalogue grows: a rule that names
+                              an operation is only acted on when the tool registry
+                              also knows it, and a rule naming nothing is rejected
+                              at admission.'
+                            type: string
+                          type: array
+                        uid:
+                          description: UID of the concrete object.
+                          type: string
+                      required:
+                      - action
+                      - uid
+                      type: object
+                    type: array
+                type: object
+              capabilities:
+                description: Capabilities are the tool families this session may use.
+                  An empty list on a legacy session keeps its old meaning; a new session
+                  names the families it needs.
+                items:
+                  description: SessionCapability is a family of tools a session may
+                    use. A capability is the coarse grant; the tool allowlist and
+                    the operation rules remain the finer, independent limits.
+                  enum:
+                  - kubernetes
+                  - environment
+                  - helm
+                  - sandbox
+                  - database
+                  - network
+                  - pipeline
+                  type: string
+                type: array
+              environmentCapabilities:
+                description: EnvironmentCapabilities narrows what this session may
+                  do inside the selected agent environments. It is further bounded
+                  by the group's environmentPolicy; an omitted list leaves environment
+                  use governed by the group policy and the capability set.
+                items:
+                  description: EnvironmentCapability is one thing a session may do
+                    inside an agent environment. The environment is managed as a whole
+                    resource, so these are the operations that reach its files, shell,
+                    processes, browser, middleware and lifecycle.
+                  enum:
+                  - status
+                  - access
+                  - file_read
+                  - file_write
+                  - shell
+                  - process
+                  - browser
+                  - middleware_status
+                  - middleware_query
+                  - middleware_mount
+                  - reset
+                  - delete
+                  - expose_port
+                  type: string
+                type: array
               groupRef:
-                description: GroupRef is the group the session is scoped to.
+                description: GroupRef is the legacy resource-group reference kept
+                  for sessions created before Scope existed. New callers write Scope;
+                  old sessions continue to resolve through this field. It must not
+                  change while the session lives.
                 properties:
                   cluster:
                     description: Cluster the group's members live in.
@@ -1643,7 +1836,11 @@ spec:
                 - uid
                 type: object
               mode:
-                description: Mode is readonly or sandbox.
+                description: Mode is readonly or sandbox. It is kept for legacy sessions;
+                  a new session may omit it and let sandbox.enabled and capabilities
+                  describe what it may do. A session that can write outside a sandbox
+                  must say so with an explicit capability and operation rule, never
+                  with mode alone.
                 enum:
                 - readonly
                 - sandbox
@@ -1699,6 +1896,41 @@ spec:
                       - request_restart_workload
                       - request_delete_workload
                       - agent_environment
+                      - helm_list_releases
+                      - helm_get_release
+                      - helm_release_history
+                      - helm_release_values
+                      - helm_render_release
+                      - helm_release_diff
+                      - helm_install
+                      - helm_upgrade
+                      - helm_rollback
+                      - helm_uninstall
+                      - env_describe
+                      - env_endpoints
+                      - env_reset
+                      - env_delete
+                      - env_expose
+                      - shell_exec
+                      - process_start
+                      - process_list
+                      - process_stop
+                      - service_logs
+                      - file_list
+                      - file_read
+                      - file_write
+                      - browser_navigate
+                      - browser_click
+                      - browser_type
+                      - browser_snapshot
+                      - browser_screenshot
+                      - browser_console
+                      - browser_network
+                      - browser_eval
+                      - middleware_status
+                      - middleware_query
+                      - middleware_reset_seed
+                      - middleware_mount
                       type: string
                     type: array
                   decisionTimeout:
@@ -1778,6 +2010,41 @@ spec:
                             - request_restart_workload
                             - request_delete_workload
                             - agent_environment
+                            - helm_list_releases
+                            - helm_get_release
+                            - helm_release_history
+                            - helm_release_values
+                            - helm_render_release
+                            - helm_release_diff
+                            - helm_install
+                            - helm_upgrade
+                            - helm_rollback
+                            - helm_uninstall
+                            - env_describe
+                            - env_endpoints
+                            - env_reset
+                            - env_delete
+                            - env_expose
+                            - shell_exec
+                            - process_start
+                            - process_list
+                            - process_stop
+                            - service_logs
+                            - file_list
+                            - file_read
+                            - file_write
+                            - browser_navigate
+                            - browser_click
+                            - browser_type
+                            - browser_snapshot
+                            - browser_screenshot
+                            - browser_console
+                            - browser_network
+                            - browser_eval
+                            - middleware_status
+                            - middleware_query
+                            - middleware_reset_seed
+                            - middleware_mount
                             type: string
                           type: array
                         uid:
@@ -1808,9 +2075,18 @@ spec:
                 - user
                 type: object
               sandbox:
-                description: SandboxSpec is the disposable environment a session writes
-                  in.
+                description: "SandboxSpec is the disposable environment a session
+                  writes in. \n The sandbox is a capability of a ResourceGroup-scoped
+                  session, not a synonym for permission to write: a session may have
+                  a sandbox and still hold no direct production grant, and a session
+                  with a direct grant may have no sandbox. Its TTL is independent
+                  of the session's own TTL."
                 properties:
+                  enabled:
+                    description: Enabled asks for a disposable sandbox. When omitted,
+                      a session with mode sandbox keeps its old meaning; a readonly
+                      session has no sandbox.
+                    type: boolean
                   quotaCap:
                     additionalProperties:
                       anyOf:
@@ -1822,8 +2098,108 @@ spec:
                       namespace carries.
                     type: object
                   ttl:
-                    description: TTL is how long the sandbox lives.
+                    description: TTL is how long the sandbox lives. It is independent
+                      of spec.ttl and may be shorter; the session stays usable for
+                      reads after its sandbox ends.
                     type: string
+                type: object
+              scope:
+                description: Scope is the tenant, project or resource group the session
+                  is scoped to. A session created before the three-level model carries
+                  no scope and uses GroupRef instead; the two must agree when both
+                  are present. The scope identity (kind and UID) is immutable for
+                  the life of the session.
+                properties:
+                  kind:
+                    description: Kind is Tenant, Project or ResourceGroup.
+                    enum:
+                    - Tenant
+                    - Project
+                    - ResourceGroup
+                    type: string
+                  ref:
+                    description: Ref pins the scoped object by UID.
+                    properties:
+                      cluster:
+                        description: Cluster the scoped object lives in. A resource
+                          group names its cluster; tenant and project objects are
+                          pivot objects and may omit it.
+                        type: string
+                      name:
+                        description: Name of the tenant, project or resource group.
+                        type: string
+                      namespace:
+                        description: Namespace the scoped resource group lives in,
+                          or the project's namespace. A tenant or project scope may
+                          omit it.
+                        type: string
+                      uid:
+                        description: UID of that object. It is immutable for the life
+                          of the session.
+                        type: string
+                    required:
+                    - name
+                    - uid
+                    type: object
+                required:
+                - kind
+                - ref
+                type: object
+              selection:
+                description: Selection is the session's own resource range. It narrows
+                  the resources inside the scope and is applied before any baseline,
+                  manual or request-derived grant. A nil selection inherits All for
+                  a legacy session.
+                properties:
+                  kinds:
+                    description: Kinds narrows a Dynamic selection. Entries use the
+                      same spelling as ResourceGroup.spec.scope.allowedKinds.
+                    items:
+                      type: string
+                    type: array
+                  matchLabels:
+                    additionalProperties:
+                      type: string
+                    description: MatchLabels narrows a Dynamic selection by label.
+                    type: object
+                  mode:
+                    description: Mode is All, Explicit or Dynamic. Omitted means All
+                      for a legacy session.
+                    enum:
+                    - All
+                    - Inherit
+                    - Explicit
+                    - Dynamic
+                    type: string
+                  resources:
+                    description: Resources is the explicit object set when Mode is
+                      Explicit. UID binds each entry to one object instance; an empty
+                      list is invalid.
+                    items:
+                      description: 'TargetObject names one object an authorization
+                        or a request is about. Unlike ObjectRef it carries the API
+                        version, because a kind alone does not identify a type: the
+                        same kind can exist in two API groups.'
+                      properties:
+                        apiVersion:
+                          description: APIVersion is the fully qualified version,
+                            for example apps/v1.
+                          type: string
+                        kind:
+                          description: Kind of the object.
+                          type: string
+                        name:
+                          description: Name of the object.
+                          type: string
+                        namespace:
+                          type: string
+                        uid:
+                          description: UID pins the object across delete-and-recreate.
+                            When set, the decision must match the current object's
+                            UID as well as its name.
+                          type: string
+                      type: object
+                    type: array
                 type: object
               tools:
                 description: Tools is the allowlist of MCP tools this session may
@@ -1867,10 +2243,49 @@ spec:
                   - request_restart_workload
                   - request_delete_workload
                   - agent_environment
+                  - helm_list_releases
+                  - helm_get_release
+                  - helm_release_history
+                  - helm_release_values
+                  - helm_render_release
+                  - helm_release_diff
+                  - helm_install
+                  - helm_upgrade
+                  - helm_rollback
+                  - helm_uninstall
+                  - env_describe
+                  - env_endpoints
+                  - env_reset
+                  - env_delete
+                  - env_expose
+                  - shell_exec
+                  - process_start
+                  - process_list
+                  - process_stop
+                  - service_logs
+                  - file_list
+                  - file_read
+                  - file_write
+                  - browser_navigate
+                  - browser_click
+                  - browser_type
+                  - browser_snapshot
+                  - browser_screenshot
+                  - browser_console
+                  - browser_network
+                  - browser_eval
+                  - middleware_status
+                  - middleware_query
+                  - middleware_reset_seed
+                  - middleware_mount
                   type: string
                 type: array
+              ttl:
+                description: 'TTL is the session''s own lifetime. It is independent
+                  of sandbox.ttl: the session can outlive its sandbox. It is bounded
+                  by the group''s maxSessionTTL when the session is group-scoped.'
+                type: string
             required:
-            - groupRef
             - owner
             type: object
           status:
@@ -1969,6 +2384,13 @@ spec:
                 - Expired
                 - Revoked
                 type: string
+              sandboxExpiresAt:
+                description: SandboxExpiresAt is when the sandbox stops being usable.
+                  It is calculated separately from spec.ttl so a sandbox can end while
+                  its session remains usable for reads. Empty means the sandbox is
+                  bounded by ExpiresAt.
+                format: date-time
+                type: string
               sandboxNamespace:
                 description: 'SandboxNamespace is the namespace the session may write
                   in. It is not a space: it carries kubecube.io/namespace-level: sandbox,
@@ -2059,6 +2481,85 @@ metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.4.1
   creationTimestamp: null
+  name: changeapprovalpolicies.app.kubecube.io
+spec:
+  group: app.kubecube.io
+  names:
+    categories:
+    - kubecube
+    kind: ChangeApprovalPolicy
+    listKind: ChangeApprovalPolicyList
+    plural: changeapprovalpolicies
+    singular: changeapprovalpolicy
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.requiredApprovers.dev
+      name: Dev
+      type: string
+    - jsonPath: .spec.requiredApprovers.staging
+      name: Staging
+      type: string
+    - jsonPath: .spec.requiredApprovers.prod
+      name: Prod
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1
+    schema:
+      openAPIV3Schema:
+        description: ChangeApprovalPolicy is the platform's singleton change-order
+          approval policy. It lives in the platform's system namespace and is managed
+          by a platform administrator. A change request copies the resolved count
+          into an immutable ApprovalSnapshot, so editing this object later changes
+          only future requests.
+        properties:
+          apiVersion:
+            description: 'APIVersion defines the versioned schema of this representation
+              of an object. Servers should convert recognized schemas to the latest
+              internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources'
+            type: string
+          kind:
+            description: 'Kind is a string value representing the REST resource this
+              object represents. Servers may infer this from the endpoint the client
+              submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds'
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: 'ChangeApprovalPolicySpec is the platform''s change-order
+              approval count per deployment level. It governs ChangeRequest quorum
+              only: permission requests and modification requests keep their own independently
+              fixed baselines, so changing this policy never moves their thresholds.'
+            properties:
+              requiredApprovers:
+                additionalProperties:
+                  type: integer
+                description: RequiredApprovers is the number of distinct human approvers
+                  one change order in that environment needs, 0 through 5. A missing
+                  environment uses DefaultChangeApprovers. A singleton policy normally
+                  lists all three levels.
+                type: object
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources: {}
+status:
+  acceptedNames:
+    kind: ""
+    plural: ""
+  conditions: []
+  storedVersions: []
+
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.4.1
+  creationTimestamp: null
   name: changerequests.app.kubecube.io
 spec:
   group: app.kubecube.io
@@ -2074,6 +2575,9 @@ spec:
   - additionalPrinterColumns:
     - jsonPath: .spec.groupRef.name
       name: Group
+      type: string
+    - jsonPath: .spec.source
+      name: Source
       type: string
     - jsonPath: .spec.sessionRef.name
       name: Session
@@ -2110,8 +2614,8 @@ spec:
                   a replay.
                 type: string
               changeSet:
-                description: ChangeSet is the validated set of manifests a session
-                  proposes to land.
+                description: ChangeSet is the sandbox change set for a Sandbox change.
+                  It is absent for a source that has its own trusted content reference.
                 properties:
                   configMapRef:
                     description: ConfigMapRef names the ConfigMap in that namespace
@@ -2138,6 +2642,15 @@ spec:
                 - digest
                 - namespace
                 type: object
+              environment:
+                description: Environment is the deployment level the change target
+                  sits in, recorded so a request outside a group can still resolve
+                  its approval level.
+                enum:
+                - prod
+                - staging
+                - dev
+                type: string
               evidence:
                 description: "Evidence is what the session proved before asking a
                   human to land a change. \n It is bound to one change set: the digest
@@ -2145,8 +2658,64 @@ spec:
                   what stops a reviewer approving one set of manifests while reading
                   the checks for another."
                 properties:
+                  changeRef:
+                    description: ChangeRef names the trusted change content for a
+                      source that has no sandbox change set, such as a Helm render
+                      or a server-generated tenant/project proposal.
+                    properties:
+                      name:
+                        description: Name of the object.
+                        type: string
+                      namespace:
+                        description: Namespace the object lives in.
+                        type: string
+                      uid:
+                        description: UID of the object.
+                        type: string
+                    required:
+                    - name
+                    - namespace
+                    - uid
+                    type: object
+                  checks:
+                    items:
+                      description: EvidenceCheck is one named validation check outside
+                        the sandbox's fixed four (dry run, policy, quota, smoke test).
+                        A Helm render check or a server-side schema check is recorded
+                        here rather than being forced into a field it does not mean.
+                      properties:
+                        digest:
+                          description: Digest binds the check to the content it examined.
+                          type: string
+                        message:
+                          description: Message is a short human-readable result.
+                          type: string
+                        name:
+                          type: string
+                        result:
+                          description: "EvidenceResult is the outcome of one check
+                            the platform ran while a change was being prepared. \n
+                            It is a closed set rather than a free string because the
+                            rules that read it have to tell \"failed\" from \"never
+                            run\": a field nobody filled in would otherwise read as
+                            success, and a reviewer would approve something nothing
+                            checked."
+                          enum:
+                          - passed
+                          - failed
+                          - not-run
+                          type: string
+                        source:
+                          description: Source is where the check ran, for example
+                            "helm-render" or "api-server".
+                          type: string
+                      required:
+                      - name
+                      - result
+                      type: object
+                    type: array
                   digest:
-                    description: Digest must equal ChangeSet.Digest.
+                    description: Digest must equal ChangeSet.Digest for sandbox evidence.
                     type: string
                   dryRun:
                     description: "EvidenceResult is the outcome of one check the platform
@@ -2160,6 +2729,298 @@ spec:
                     - failed
                     - not-run
                     type: string
+                  helm:
+                    description: HelmEvidence is the evidence a Helm change carries
+                      before it can become a change request. The current and desired
+                      object sets make an out-of-scope or forbidden object visible
+                      before approval, and hooks are recorded separately because Helm
+                      hooks can outlive the release.
+                    properties:
+                      added:
+                        description: Added are objects the next revision creates.
+                        items:
+                          description: ChangeTarget is one complete object a change
+                            would touch. It carries the cluster as well as the object
+                            identity because a change may cross namespaces and a Helm
+                            release may own cluster-scoped objects.
+                          properties:
+                            apiVersion:
+                              type: string
+                            cluster:
+                              type: string
+                            kind:
+                              type: string
+                            name:
+                              type: string
+                            namespace:
+                              type: string
+                            operation:
+                              description: Operation is create, update or delete.
+                              enum:
+                              - create
+                              - update
+                              - delete
+                              type: string
+                            uid:
+                              description: UID is the current object identity for
+                                an update or delete. It is empty for a create.
+                              type: string
+                          required:
+                          - apiVersion
+                          - cluster
+                          - kind
+                          - name
+                          type: object
+                        type: array
+                      current:
+                        description: Current is the set of objects the release currently
+                          owns.
+                        items:
+                          description: ChangeTarget is one complete object a change
+                            would touch. It carries the cluster as well as the object
+                            identity because a change may cross namespaces and a Helm
+                            release may own cluster-scoped objects.
+                          properties:
+                            apiVersion:
+                              type: string
+                            cluster:
+                              type: string
+                            kind:
+                              type: string
+                            name:
+                              type: string
+                            namespace:
+                              type: string
+                            operation:
+                              description: Operation is create, update or delete.
+                              enum:
+                              - create
+                              - update
+                              - delete
+                              type: string
+                            uid:
+                              description: UID is the current object identity for
+                                an update or delete. It is empty for a create.
+                              type: string
+                          required:
+                          - apiVersion
+                          - cluster
+                          - kind
+                          - name
+                          type: object
+                        type: array
+                      desired:
+                        description: Desired is the set of objects the next revision
+                          would own.
+                        items:
+                          description: ChangeTarget is one complete object a change
+                            would touch. It carries the cluster as well as the object
+                            identity because a change may cross namespaces and a Helm
+                            release may own cluster-scoped objects.
+                          properties:
+                            apiVersion:
+                              type: string
+                            cluster:
+                              type: string
+                            kind:
+                              type: string
+                            name:
+                              type: string
+                            namespace:
+                              type: string
+                            operation:
+                              description: Operation is create, update or delete.
+                              enum:
+                              - create
+                              - update
+                              - delete
+                              type: string
+                            uid:
+                              description: UID is the current object identity for
+                                an update or delete. It is empty for a create.
+                              type: string
+                          required:
+                          - apiVersion
+                          - cluster
+                          - kind
+                          - name
+                          type: object
+                        type: array
+                      digest:
+                        description: Digest is the digest of the rendered revision
+                          the evidence describes.
+                        type: string
+                      hooks:
+                        description: Hooks are objects Helm hooks would create or
+                          change outside the release.
+                        items:
+                          description: ChangeTarget is one complete object a change
+                            would touch. It carries the cluster as well as the object
+                            identity because a change may cross namespaces and a Helm
+                            release may own cluster-scoped objects.
+                          properties:
+                            apiVersion:
+                              type: string
+                            cluster:
+                              type: string
+                            kind:
+                              type: string
+                            name:
+                              type: string
+                            namespace:
+                              type: string
+                            operation:
+                              description: Operation is create, update or delete.
+                              enum:
+                              - create
+                              - update
+                              - delete
+                              type: string
+                            uid:
+                              description: UID is the current object identity for
+                                an update or delete. It is empty for a create.
+                              type: string
+                          required:
+                          - apiVersion
+                          - cluster
+                          - kind
+                          - name
+                          type: object
+                        type: array
+                      modified:
+                        description: Modified are objects the next revision changes.
+                        items:
+                          description: ChangeTarget is one complete object a change
+                            would touch. It carries the cluster as well as the object
+                            identity because a change may cross namespaces and a Helm
+                            release may own cluster-scoped objects.
+                          properties:
+                            apiVersion:
+                              type: string
+                            cluster:
+                              type: string
+                            kind:
+                              type: string
+                            name:
+                              type: string
+                            namespace:
+                              type: string
+                            operation:
+                              description: Operation is create, update or delete.
+                              enum:
+                              - create
+                              - update
+                              - delete
+                              type: string
+                            uid:
+                              description: UID is the current object identity for
+                                an update or delete. It is empty for a create.
+                              type: string
+                          required:
+                          - apiVersion
+                          - cluster
+                          - kind
+                          - name
+                          type: object
+                        type: array
+                      release:
+                        description: Release is the release binding the change belongs
+                          to.
+                        properties:
+                          chartVersion:
+                            description: ChartVersion is the chart version currently
+                              installed.
+                            type: string
+                          cluster:
+                            description: Cluster the release lives in.
+                            type: string
+                          name:
+                            description: Name of the release.
+                            type: string
+                          namespace:
+                            description: Namespace the release lives in.
+                            type: string
+                          resources:
+                            description: Resources is the set of objects the release
+                              currently manages. It is recorded so an upgrade or rollback
+                              can be checked against the group before the chart is
+                              rendered, including objects that are not members themselves.
+                            items:
+                              description: 'TargetObject names one object an authorization
+                                or a request is about. Unlike ObjectRef it carries
+                                the API version, because a kind alone does not identify
+                                a type: the same kind can exist in two API groups.'
+                              properties:
+                                apiVersion:
+                                  description: APIVersion is the fully qualified version,
+                                    for example apps/v1.
+                                  type: string
+                                kind:
+                                  description: Kind of the object.
+                                  type: string
+                                name:
+                                  description: Name of the object.
+                                  type: string
+                                namespace:
+                                  type: string
+                                uid:
+                                  description: UID pins the object across delete-and-recreate.
+                                    When set, the decision must match the current
+                                    object's UID as well as its name.
+                                  type: string
+                              type: object
+                            type: array
+                          revision:
+                            description: Revision is the release revision the binding
+                              was last confirmed against.
+                            type: integer
+                          uid:
+                            description: UID is the instance identity recorded when
+                              the binding was made. A release recreated with the same
+                              name is a different instance.
+                            type: string
+                        required:
+                        - cluster
+                        - name
+                        - namespace
+                        type: object
+                      removed:
+                        description: Removed are objects the next revision deletes.
+                        items:
+                          description: ChangeTarget is one complete object a change
+                            would touch. It carries the cluster as well as the object
+                            identity because a change may cross namespaces and a Helm
+                            release may own cluster-scoped objects.
+                          properties:
+                            apiVersion:
+                              type: string
+                            cluster:
+                              type: string
+                            kind:
+                              type: string
+                            name:
+                              type: string
+                            namespace:
+                              type: string
+                            operation:
+                              description: Operation is create, update or delete.
+                              enum:
+                              - create
+                              - update
+                              - delete
+                              type: string
+                            uid:
+                              description: UID is the current object identity for
+                                an update or delete. It is empty for a create.
+                              type: string
+                          required:
+                          - apiVersion
+                          - cluster
+                          - kind
+                          - name
+                          type: object
+                        type: array
+                    type: object
                   policy:
                     description: "EvidenceResult is the outcome of one check the platform
                       ran while a change was being prepared. \n It is a closed set
@@ -2199,7 +3060,8 @@ spec:
                         type: object
                     type: object
                   sandboxUID:
-                    description: SandboxUID must equal ChangeSet.SandboxUID.
+                    description: SandboxUID must equal ChangeSet.SandboxUID for sandbox
+                      evidence.
                     type: string
                   smokeTest:
                     description: "EvidenceResult is the outcome of one check the platform
@@ -2213,12 +3075,20 @@ spec:
                     - failed
                     - not-run
                     type: string
+                  source:
+                    description: Source is where this evidence was gathered. An empty
+                      value means the legacy sandbox evidence.
+                    enum:
+                    - Sandbox
+                    - Helm
+                    - Session
+                    - Manual
+                    type: string
                 type: object
               groupRef:
-                description: 'GroupRef points at one resource group in one cluster.
-                  It carries the UID because that, and not the name, is the scope
-                  key: a name can be deleted and recreated, a UID cannot, so recreating
-                  a name inherits nothing.'
+                description: GroupRef is present when the change is made inside a
+                  resource group's context. A tenant or project session may propose
+                  a change without one.
                 properties:
                   cluster:
                     description: Cluster the group's members live in.
@@ -2262,14 +3132,60 @@ spec:
                 - namespace
                 - uid
                 type: object
+              source:
+                description: Source is Sandbox, Helm, Session or Manual. An empty
+                  value is read as Sandbox for records written before the field existed.
+                enum:
+                - Sandbox
+                - Helm
+                - Session
+                - Manual
+                type: string
               summary:
                 description: Summary is what the change does, in the words a reviewer
                   reads first.
                 maxLength: 200
                 type: string
+              targets:
+                description: Targets are the complete object set the change touches.
+                  A sandbox change set carries them in its ConfigMap; a Helm or session
+                  change states them here so review does not depend on reading an
+                  arbitrary ConfigMap.
+                items:
+                  description: ChangeTarget is one complete object a change would
+                    touch. It carries the cluster as well as the object identity because
+                    a change may cross namespaces and a Helm release may own cluster-scoped
+                    objects.
+                  properties:
+                    apiVersion:
+                      type: string
+                    cluster:
+                      type: string
+                    kind:
+                      type: string
+                    name:
+                      type: string
+                    namespace:
+                      type: string
+                    operation:
+                      description: Operation is create, update or delete.
+                      enum:
+                      - create
+                      - update
+                      - delete
+                      type: string
+                    uid:
+                      description: UID is the current object identity for an update
+                        or delete. It is empty for a create.
+                      type: string
+                  required:
+                  - apiVersion
+                  - cluster
+                  - kind
+                  - name
+                  type: object
+                type: array
             required:
-            - changeSet
-            - groupRef
             - sessionRef
             type: object
           status:
@@ -2277,6 +3193,127 @@ spec:
               The platform never lands a change itself, so Applied means a human landed
               it through the channel that already owns those resources.
             properties:
+              approvalSnapshot:
+                description: 'ApprovalSnapshot is the immutable policy basis copied
+                  when the request was created: the ChangeApprovalPolicy identity,
+                  environment, count and rules. Later edits to the singleton policy
+                  do not affect this request.'
+                properties:
+                  capturedAt:
+                    description: CapturedAt is when the platform froze this snapshot.
+                    format: date-time
+                    type: string
+                  defaultAction:
+                    description: DefaultAction is the policy default that applied
+                      when no rule matched.
+                    enum:
+                    - Auto
+                    - Manual
+                    - ChangeRequest
+                    - Change
+                    - Deny
+                    - Forbidden
+                    type: string
+                  digest:
+                    description: Digest binds the snapshot to the request content
+                      it was taken against.
+                    type: string
+                  environment:
+                    description: Environment is the deployment level the count was
+                      resolved for.
+                    enum:
+                    - prod
+                    - staging
+                    - dev
+                    type: string
+                  kind:
+                    description: Kind is ChangeRequest, ModificationRequest or PermissionRequest.
+                    enum:
+                    - ChangeRequest
+                    - ModificationRequest
+                    - PermissionRequest
+                    type: string
+                  policyGeneration:
+                    description: PolicyGeneration is the policy's generation at snapshot
+                      time.
+                    format: int64
+                    type: integer
+                  policyRef:
+                    description: PolicyRef names the policy object used. For a change
+                      request it is the singleton ChangeApprovalPolicy; for the other
+                      flows it is the session whose embedded policy applied, or a
+                      guardrail object.
+                    properties:
+                      name:
+                        description: Name of the object.
+                        type: string
+                      namespace:
+                        description: Namespace the object lives in.
+                        type: string
+                      uid:
+                        description: UID of the object.
+                        type: string
+                    required:
+                    - name
+                    - namespace
+                    - uid
+                    type: object
+                  requiredApprovers:
+                    description: RequiredApprovers is the fixed number of distinct
+                      human approvers.
+                    type: integer
+                  rules:
+                    description: Rules are the resolved rules that applied to this
+                      request.
+                    items:
+                      description: ApprovalRuleSnapshot is one approval rule as it
+                        applied to one request. The snapshot records the rule rather
+                        than a pointer to the policy, so editing the policy later
+                        cannot change what a reviewer sees about an old request.
+                      properties:
+                        action:
+                          description: Action is the action the rule resolved to.
+                          enum:
+                          - Auto
+                          - Manual
+                          - ChangeRequest
+                          - Change
+                          - Deny
+                          - Forbidden
+                          type: string
+                        kind:
+                          description: Kind is the resource kind the rule covers,
+                            when it is a kind rule.
+                          type: string
+                        operations:
+                          description: Operations narrows the rule. Empty means every
+                            operation.
+                          items:
+                            description: 'ApprovalOperation is one action an approval
+                              rule covers. It is a string rather than a closed enum
+                              because the tool catalogue grows: a rule that names
+                              an operation is only acted on when the tool registry
+                              also knows it, and a rule naming nothing is rejected
+                              at admission.'
+                            type: string
+                          type: array
+                        resourceUID:
+                          description: ResourceUID is the concrete object the rule
+                            covers, when it is a resource rule.
+                          type: string
+                        source:
+                          description: Source names where the rule came from, for
+                            example "session", "group", "platform" or an administrator
+                            guardrail.
+                          type: string
+                      required:
+                      - action
+                      type: object
+                    type: array
+                required:
+                - capturedAt
+                - kind
+                type: object
               approvals:
                 description: Approvals is the ledger. It records who approved and
                   when; a count would not let the rules answer whether the same person
@@ -2516,6 +3553,41 @@ spec:
                   - request_restart_workload
                   - request_delete_workload
                   - agent_environment
+                  - helm_list_releases
+                  - helm_get_release
+                  - helm_release_history
+                  - helm_release_values
+                  - helm_render_release
+                  - helm_release_diff
+                  - helm_install
+                  - helm_upgrade
+                  - helm_rollback
+                  - helm_uninstall
+                  - env_describe
+                  - env_endpoints
+                  - env_reset
+                  - env_delete
+                  - env_expose
+                  - shell_exec
+                  - process_start
+                  - process_list
+                  - process_stop
+                  - service_logs
+                  - file_list
+                  - file_read
+                  - file_write
+                  - browser_navigate
+                  - browser_click
+                  - browser_type
+                  - browser_snapshot
+                  - browser_screenshot
+                  - browser_console
+                  - browser_network
+                  - browser_eval
+                  - middleware_status
+                  - middleware_query
+                  - middleware_reset_seed
+                  - middleware_mount
                   type: string
                 type: array
               decisionTimeout:
@@ -2686,6 +3758,41 @@ spec:
                     - request_restart_workload
                     - request_delete_workload
                     - agent_environment
+                    - helm_list_releases
+                    - helm_get_release
+                    - helm_release_history
+                    - helm_release_values
+                    - helm_render_release
+                    - helm_release_diff
+                    - helm_install
+                    - helm_upgrade
+                    - helm_rollback
+                    - helm_uninstall
+                    - env_describe
+                    - env_endpoints
+                    - env_reset
+                    - env_delete
+                    - env_expose
+                    - shell_exec
+                    - process_start
+                    - process_list
+                    - process_stop
+                    - service_logs
+                    - file_list
+                    - file_read
+                    - file_write
+                    - browser_navigate
+                    - browser_click
+                    - browser_type
+                    - browser_snapshot
+                    - browser_screenshot
+                    - browser_console
+                    - browser_network
+                    - browser_eval
+                    - middleware_status
+                    - middleware_query
+                    - middleware_reset_seed
+                    - middleware_mount
                     type: string
                   version:
                     description: Version is the tool schema version the arguments
@@ -2815,6 +3922,126 @@ spec:
             description: ModificationRequestStatus defines the observed state of a
               ModificationRequest.
             properties:
+              approvalSnapshot:
+                description: ApprovalSnapshot is the immutable approval policy basis
+                  and resolved rules at creation. A later policy edit does not change
+                  this request's decision basis.
+                properties:
+                  capturedAt:
+                    description: CapturedAt is when the platform froze this snapshot.
+                    format: date-time
+                    type: string
+                  defaultAction:
+                    description: DefaultAction is the policy default that applied
+                      when no rule matched.
+                    enum:
+                    - Auto
+                    - Manual
+                    - ChangeRequest
+                    - Change
+                    - Deny
+                    - Forbidden
+                    type: string
+                  digest:
+                    description: Digest binds the snapshot to the request content
+                      it was taken against.
+                    type: string
+                  environment:
+                    description: Environment is the deployment level the count was
+                      resolved for.
+                    enum:
+                    - prod
+                    - staging
+                    - dev
+                    type: string
+                  kind:
+                    description: Kind is ChangeRequest, ModificationRequest or PermissionRequest.
+                    enum:
+                    - ChangeRequest
+                    - ModificationRequest
+                    - PermissionRequest
+                    type: string
+                  policyGeneration:
+                    description: PolicyGeneration is the policy's generation at snapshot
+                      time.
+                    format: int64
+                    type: integer
+                  policyRef:
+                    description: PolicyRef names the policy object used. For a change
+                      request it is the singleton ChangeApprovalPolicy; for the other
+                      flows it is the session whose embedded policy applied, or a
+                      guardrail object.
+                    properties:
+                      name:
+                        description: Name of the object.
+                        type: string
+                      namespace:
+                        description: Namespace the object lives in.
+                        type: string
+                      uid:
+                        description: UID of the object.
+                        type: string
+                    required:
+                    - name
+                    - namespace
+                    - uid
+                    type: object
+                  requiredApprovers:
+                    description: RequiredApprovers is the fixed number of distinct
+                      human approvers.
+                    type: integer
+                  rules:
+                    description: Rules are the resolved rules that applied to this
+                      request.
+                    items:
+                      description: ApprovalRuleSnapshot is one approval rule as it
+                        applied to one request. The snapshot records the rule rather
+                        than a pointer to the policy, so editing the policy later
+                        cannot change what a reviewer sees about an old request.
+                      properties:
+                        action:
+                          description: Action is the action the rule resolved to.
+                          enum:
+                          - Auto
+                          - Manual
+                          - ChangeRequest
+                          - Change
+                          - Deny
+                          - Forbidden
+                          type: string
+                        kind:
+                          description: Kind is the resource kind the rule covers,
+                            when it is a kind rule.
+                          type: string
+                        operations:
+                          description: Operations narrows the rule. Empty means every
+                            operation.
+                          items:
+                            description: 'ApprovalOperation is one action an approval
+                              rule covers. It is a string rather than a closed enum
+                              because the tool catalogue grows: a rule that names
+                              an operation is only acted on when the tool registry
+                              also knows it, and a rule naming nothing is rejected
+                              at admission.'
+                            type: string
+                          type: array
+                        resourceUID:
+                          description: ResourceUID is the concrete object the rule
+                            covers, when it is a resource rule.
+                          type: string
+                        source:
+                          description: Source names where the rule came from, for
+                            example "session", "group", "platform" or an administrator
+                            guardrail.
+                          type: string
+                      required:
+                      - action
+                      type: object
+                    type: array
+                required:
+                - capturedAt
+                - kind
+                type: object
               approvals:
                 description: Approvals is the authority approval ledger. The owner
                   is recorded once when their consent independently passes the live
@@ -3015,6 +4242,41 @@ spec:
                     - request_restart_workload
                     - request_delete_workload
                     - agent_environment
+                    - helm_list_releases
+                    - helm_get_release
+                    - helm_release_history
+                    - helm_release_values
+                    - helm_render_release
+                    - helm_release_diff
+                    - helm_install
+                    - helm_upgrade
+                    - helm_rollback
+                    - helm_uninstall
+                    - env_describe
+                    - env_endpoints
+                    - env_reset
+                    - env_delete
+                    - env_expose
+                    - shell_exec
+                    - process_start
+                    - process_list
+                    - process_stop
+                    - service_logs
+                    - file_list
+                    - file_read
+                    - file_write
+                    - browser_navigate
+                    - browser_click
+                    - browser_type
+                    - browser_snapshot
+                    - browser_screenshot
+                    - browser_console
+                    - browser_network
+                    - browser_eval
+                    - middleware_status
+                    - middleware_query
+                    - middleware_reset_seed
+                    - middleware_mount
                     type: string
                 required:
                 - at
@@ -3384,6 +4646,41 @@ spec:
                   - request_restart_workload
                   - request_delete_workload
                   - agent_environment
+                  - helm_list_releases
+                  - helm_get_release
+                  - helm_release_history
+                  - helm_release_values
+                  - helm_render_release
+                  - helm_release_diff
+                  - helm_install
+                  - helm_upgrade
+                  - helm_rollback
+                  - helm_uninstall
+                  - env_describe
+                  - env_endpoints
+                  - env_reset
+                  - env_delete
+                  - env_expose
+                  - shell_exec
+                  - process_start
+                  - process_list
+                  - process_stop
+                  - service_logs
+                  - file_list
+                  - file_read
+                  - file_write
+                  - browser_navigate
+                  - browser_click
+                  - browser_type
+                  - browser_snapshot
+                  - browser_screenshot
+                  - browser_console
+                  - browser_network
+                  - browser_eval
+                  - middleware_status
+                  - middleware_query
+                  - middleware_reset_seed
+                  - middleware_mount
                   type: string
                 type: array
               ttl:
@@ -3395,6 +4692,124 @@ spec:
           status:
             description: PermissionRequestStatus defines the observed state of PermissionRequest
             properties:
+              approvalSnapshot:
+                description: ApprovalSnapshot is the immutable approval basis at creation.
+                properties:
+                  capturedAt:
+                    description: CapturedAt is when the platform froze this snapshot.
+                    format: date-time
+                    type: string
+                  defaultAction:
+                    description: DefaultAction is the policy default that applied
+                      when no rule matched.
+                    enum:
+                    - Auto
+                    - Manual
+                    - ChangeRequest
+                    - Change
+                    - Deny
+                    - Forbidden
+                    type: string
+                  digest:
+                    description: Digest binds the snapshot to the request content
+                      it was taken against.
+                    type: string
+                  environment:
+                    description: Environment is the deployment level the count was
+                      resolved for.
+                    enum:
+                    - prod
+                    - staging
+                    - dev
+                    type: string
+                  kind:
+                    description: Kind is ChangeRequest, ModificationRequest or PermissionRequest.
+                    enum:
+                    - ChangeRequest
+                    - ModificationRequest
+                    - PermissionRequest
+                    type: string
+                  policyGeneration:
+                    description: PolicyGeneration is the policy's generation at snapshot
+                      time.
+                    format: int64
+                    type: integer
+                  policyRef:
+                    description: PolicyRef names the policy object used. For a change
+                      request it is the singleton ChangeApprovalPolicy; for the other
+                      flows it is the session whose embedded policy applied, or a
+                      guardrail object.
+                    properties:
+                      name:
+                        description: Name of the object.
+                        type: string
+                      namespace:
+                        description: Namespace the object lives in.
+                        type: string
+                      uid:
+                        description: UID of the object.
+                        type: string
+                    required:
+                    - name
+                    - namespace
+                    - uid
+                    type: object
+                  requiredApprovers:
+                    description: RequiredApprovers is the fixed number of distinct
+                      human approvers.
+                    type: integer
+                  rules:
+                    description: Rules are the resolved rules that applied to this
+                      request.
+                    items:
+                      description: ApprovalRuleSnapshot is one approval rule as it
+                        applied to one request. The snapshot records the rule rather
+                        than a pointer to the policy, so editing the policy later
+                        cannot change what a reviewer sees about an old request.
+                      properties:
+                        action:
+                          description: Action is the action the rule resolved to.
+                          enum:
+                          - Auto
+                          - Manual
+                          - ChangeRequest
+                          - Change
+                          - Deny
+                          - Forbidden
+                          type: string
+                        kind:
+                          description: Kind is the resource kind the rule covers,
+                            when it is a kind rule.
+                          type: string
+                        operations:
+                          description: Operations narrows the rule. Empty means every
+                            operation.
+                          items:
+                            description: 'ApprovalOperation is one action an approval
+                              rule covers. It is a string rather than a closed enum
+                              because the tool catalogue grows: a rule that names
+                              an operation is only acted on when the tool registry
+                              also knows it, and a rule naming nothing is rejected
+                              at admission.'
+                            type: string
+                          type: array
+                        resourceUID:
+                          description: ResourceUID is the concrete object the rule
+                            covers, when it is a resource rule.
+                          type: string
+                        source:
+                          description: Source names where the rule came from, for
+                            example "session", "group", "platform" or an administrator
+                            guardrail.
+                          type: string
+                      required:
+                      - action
+                      type: object
+                    type: array
+                required:
+                - capturedAt
+                - kind
+                type: object
               approvals:
                 items:
                   description: ApprovalRecord is one entry in an approval ledger.
@@ -3639,24 +5054,269 @@ spec:
                 maxLength: 100
                 minLength: 1
                 type: string
+              environmentPolicy:
+                description: EnvironmentPolicy limits what a session may do inside
+                  an agent environment. TemplatePolicy separately limits which templates
+                  exist.
+                properties:
+                  allowedCapabilities:
+                    description: AllowedCapabilities, when set, is the only set of
+                      environment capabilities a session in this group may hold.
+                    items:
+                      description: EnvironmentCapability is one thing a session may
+                        do inside an agent environment. The environment is managed
+                        as a whole resource, so these are the operations that reach
+                        its files, shell, processes, browser, middleware and lifecycle.
+                      enum:
+                      - status
+                      - access
+                      - file_read
+                      - file_write
+                      - shell
+                      - process
+                      - browser
+                      - middleware_status
+                      - middleware_query
+                      - middleware_mount
+                      - reset
+                      - delete
+                      - expose_port
+                      type: string
+                    type: array
+                  deniedCapabilities:
+                    description: DeniedCapabilities is refused even when the allow
+                      list is empty.
+                    items:
+                      description: EnvironmentCapability is one thing a session may
+                        do inside an agent environment. The environment is managed
+                        as a whole resource, so these are the operations that reach
+                        its files, shell, processes, browser, middleware and lifecycle.
+                      enum:
+                      - status
+                      - access
+                      - file_read
+                      - file_write
+                      - shell
+                      - process
+                      - browser
+                      - middleware_status
+                      - middleware_query
+                      - middleware_mount
+                      - reset
+                      - delete
+                      - expose_port
+                      type: string
+                    type: array
+                type: object
+              helmBindings:
+                description: HelmBindings are the Helm releases explicitly associated
+                  with this group. Helm writes are checked against the resources a
+                  release owns and the resources its next revision would own.
+                items:
+                  description: HelmReleaseBinding is a Helm release explicitly associated
+                    with a resource group. A release is a release record over a set
+                    of objects, so the group records both the release identity and
+                    the object set it currently owns; the release's storage Secret
+                    is never exposed as a member.
+                  properties:
+                    chartVersion:
+                      description: ChartVersion is the chart version currently installed.
+                      type: string
+                    cluster:
+                      description: Cluster the release lives in.
+                      type: string
+                    name:
+                      description: Name of the release.
+                      type: string
+                    namespace:
+                      description: Namespace the release lives in.
+                      type: string
+                    resources:
+                      description: Resources is the set of objects the release currently
+                        manages. It is recorded so an upgrade or rollback can be checked
+                        against the group before the chart is rendered, including
+                        objects that are not members themselves.
+                      items:
+                        description: 'TargetObject names one object an authorization
+                          or a request is about. Unlike ObjectRef it carries the API
+                          version, because a kind alone does not identify a type:
+                          the same kind can exist in two API groups.'
+                        properties:
+                          apiVersion:
+                            description: APIVersion is the fully qualified version,
+                              for example apps/v1.
+                            type: string
+                          kind:
+                            description: Kind of the object.
+                            type: string
+                          name:
+                            description: Name of the object.
+                            type: string
+                          namespace:
+                            type: string
+                          uid:
+                            description: UID pins the object across delete-and-recreate.
+                              When set, the decision must match the current object's
+                              UID as well as its name.
+                            type: string
+                        type: object
+                      type: array
+                    revision:
+                      description: Revision is the release revision the binding was
+                        last confirmed against.
+                      type: integer
+                    uid:
+                      description: UID is the instance identity recorded when the
+                        binding was made. A release recreated with the same name is
+                        a different instance.
+                      type: string
+                  required:
+                  - cluster
+                  - name
+                  - namespace
+                  type: object
+                type: array
+              operationLimits:
+                description: OperationLimits are group-level ceilings on operations.
+                  A session may narrow one but cannot relax a Deny or a forced approval
+                  level.
+                items:
+                  description: 'OperationLimit is one group-level ceiling on an operation.
+                    It governs every session in the group and can only be tightened
+                    by a session, never relaxed: Deny forbids the operation, Manual
+                    and ChangeRequest force that approval level, and Auto is the ordinary
+                    allow the session may still narrow.'
+                  properties:
+                    action:
+                      description: 'Action is Auto, Manual, ChangeRequest or Deny.
+                        It is a ceiling: a session cannot downgrade Manual or ChangeRequest
+                        to Auto, and cannot override Deny.'
+                      enum:
+                      - Auto
+                      - Manual
+                      - ChangeRequest
+                      - Change
+                      - Deny
+                      - Forbidden
+                      type: string
+                    operation:
+                      description: Operation is the action name, for example scale,
+                        delete or exec.
+                      type: string
+                  required:
+                  - action
+                  - operation
+                  type: object
+                type: array
+              readPolicy:
+                description: ReadPolicy is what sessions in this group may read by
+                  default. A session selection narrows it further; it can never widen
+                  it.
+                properties:
+                  allowMembers:
+                    description: AllowMembers allows a session to read declared and
+                      derived members of the group. An explicit empty selection still
+                      denies everything.
+                    type: boolean
+                  contents:
+                    description: Contents are the read classes the baseline grant
+                      carries. An empty list keeps the legacy baseline, which grants
+                      basic reads, events and logs but not full YAML. New groups should
+                      name every class they want.
+                    items:
+                      description: 'ReadContent is one class of read a group allows
+                        its sessions by default. Each class is a separate grant: allowing
+                        logs does not imply the full YAML.'
+                      enum:
+                      - basic
+                      - events
+                      - logs
+                      - yaml
+                      type: string
+                    type: array
+                type: object
               scope:
-                description: "Scope narrows which kinds may be declared as members
-                  of this group. \n A kind is written as \"kind\" for the core group
+                description: "Scope narrows which kinds an agent session may reach
+                  in this group's namespace. It is an authorization policy, not a
+                  membership filter: a group can hold any top-level namespaced Kubernetes
+                  or custom resource, including an environment anchor, while these
+                  lists bound what a session may reach. The environment anchor is
+                  structural and stays readable as the environment's identity; every
+                  other object is checked against these lists when a session asks
+                  for it, including through an explicit permission grant and through
+                  the MCP tools. \n A kind is written as \"kind\" for the core group
                   and \"group/kind\" otherwise, the way kubectl spells one, because
-                  the group of apiVersion: v1 is the empty group rather than \"v1\"."
+                  the group of apiVersion: v1 is the empty group rather than \"v1\".
+                  Denial wins over allowance, and an empty allow list allows every
+                  kind outside the deny list."
                 properties:
                   allowedKinds:
                     description: AllowedKinds, when set, is the only set of kinds
-                      a member may be. Empty means every namespaced kind outside DeniedKinds.
+                      an agent session may reach. Empty means every kind outside DeniedKinds.
                     items:
                       type: string
                     type: array
+                  allowedObjects:
+                    description: AllowedObjects, when set, is the only set of concrete
+                      objects an agent session may reach. Denial still wins.
+                    items:
+                      description: 'TargetObject names one object an authorization
+                        or a request is about. Unlike ObjectRef it carries the API
+                        version, because a kind alone does not identify a type: the
+                        same kind can exist in two API groups.'
+                      properties:
+                        apiVersion:
+                          description: APIVersion is the fully qualified version,
+                            for example apps/v1.
+                          type: string
+                        kind:
+                          description: Kind of the object.
+                          type: string
+                        name:
+                          description: Name of the object.
+                          type: string
+                        namespace:
+                          type: string
+                        uid:
+                          description: UID pins the object across delete-and-recreate.
+                            When set, the decision must match the current object's
+                            UID as well as its name.
+                          type: string
+                      type: object
+                    type: array
                   deniedKinds:
-                    description: DeniedKinds adds to the built-in denylist, which
-                      already holds PVC, PV, Namespace, CRDs and every cluster-scoped
-                      kind. It can only add.
+                    description: DeniedKinds is refused even when the allow list is
+                      empty.
                     items:
                       type: string
+                    type: array
+                  deniedObjects:
+                    description: DeniedObjects is refused even when AllowedObjects
+                      is empty.
+                    items:
+                      description: 'TargetObject names one object an authorization
+                        or a request is about. Unlike ObjectRef it carries the API
+                        version, because a kind alone does not identify a type: the
+                        same kind can exist in two API groups.'
+                      properties:
+                        apiVersion:
+                          description: APIVersion is the fully qualified version,
+                            for example apps/v1.
+                          type: string
+                        kind:
+                          description: Kind of the object.
+                          type: string
+                        name:
+                          description: Name of the object.
+                          type: string
+                        namespace:
+                          type: string
+                        uid:
+                          description: UID pins the object across delete-and-recreate.
+                            When set, the decision must match the current object's
+                            UID as well as its name.
+                          type: string
+                      type: object
                     type: array
                 type: object
               templatePolicy:

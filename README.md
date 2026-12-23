@@ -13,7 +13,7 @@ The chart installs the platform's own components and their relations as drawn ab
 | `kubecube` | `"true"` | The pivot control plane: `cube` (apiserver, controller-manager, webhooks) and the CRDs under `app.kubecube.io` |
 | `warden` | `"true"` | The per-cluster authentication agent; on a member cluster it is the only component installed |
 | `frontend` | `"true"` | The console image and the nginx proxy that fronts `cube` and the agent endpoints |
-| `mcp` | `"false"` | The agent MCP Deployment, Service and NetworkPolicy, plus the nginx `/mcp` route |
+| `mcp` | `"false"` | The resource MCP Deployment, Service and NetworkPolicy, plus the nginx `/mcp` route; the platform `/mcp/platform` route belongs to cube and exists independently |
 | `netmgmt` | `"false"` | The network management component, a pivot-side singleton that talks to `cube` |
 | `agentenv` | `"false"` | The agent runtime and E2E environment component, also a pivot-side singleton |
 
@@ -363,24 +363,43 @@ PATCH as both `create` and `patch`, so removing `create` breaks the first
 environment anchor with 403. It has no wildcard, no Namespace creation, no
 cluster-scoped RBAC and no platform-administrator grant.
 
-`kubecube.env.agentenvGroupMCPURL` names the public environment MCP endpoint
-advertised by the session's `agent_environment` tool; empty derives it from
-`agentenv.publicBaseURL` or the console OAuth host plus
-`/api/v1/agentenv/mcp/group` when the agentenv component is enabled.
+`kubecube.env.agentenvGroupMCPURL` is the legacy public group-scoped environment
+MCP URL, injected as `AGENTENV_GROUP_MCP_URL` as a fallback for older cube
+builds; empty derives it from `agentenv.publicBaseURL` or the console OAuth host
+plus `/api/v1/agentenv/mcp/group` when the agentenv component is enabled. The
+current cube advertises the unified `/mcp` endpoint and uses the internal URL
+below for execution.
+
+The internal cube-to-agentenv environment call uses a separate credential and a
+separate address. `agentenv.internalMCPURL` (empty derives
+`http://agentenv.<namespace>.svc.cluster.local:8080/mcp/internal/environment`)
+becomes `AGENTENV_MCP_INTERNAL_URL` on cube, which
+`pkg/apiserver/cubeapi/agent/environment.go` reads before the legacy
+`AGENTENV_GROUP_MCP_URL`. The chart creates the
+`agentenv.mcpEnvironmentSecret.secretName` Secret (default
+`kubecube-mcp-environment`, key `KUBECUBE_MCP_ENVIRONMENT_SECRET`) when the
+component is enabled, generates a random value on first install, preserves it
+through `lookup` on upgrade, and references it only from the cube and agentenv
+Deployments. The value is never placed in `values.yaml`; agentenv verifies the
+bounded grant with it and cannot mint a resource MCP session token with it.
 
 ## Modification approval
 
-The chart carries the two `app.kubecube.io/v1` types behind human-authorized AI
-modifications — `ModificationRequest` and `ModificationApprovalPolicy` — plus the
-`AgentSession` schema that carries the per-session policy, in `crds/`; the
-pre-upgrade CRD hook applies them when an existing release is re-applied. Two
-validating webhooks, `vmodificationrequest.app.kubecube.io` and
-`vmodificationapprovalpolicy.app.kubecube.io`, enforce the closed request
-schema, target/argument binding and policy shape at admission; the agent-session
-webhook validates the embedded policy shape, and all use `failurePolicy: Fail`.
-The cube ClusterRole grants the service account access to both resources and
-status updates on `modificationrequests`, so human decisions, the deadline/lease
-controller and policy management can record their results.
+The chart carries the `app.kubecube.io/v1` types behind human-authorized AI
+modifications — `ModificationRequest`, `ModificationApprovalPolicy` and the
+platform's singleton `ChangeApprovalPolicy` — plus the `AgentSession` schema that
+carries the per-session policy and the tool allowlist, in `crds/`; the
+pre-upgrade CRD hook applies them when an existing release is re-applied.
+Validating webhooks `vmodificationrequest.app.kubecube.io`,
+`vmodificationapprovalpolicy.app.kubecube.io` and
+`vchangeapprovalpolicy.app.kubecube.io` enforce the closed request schema,
+target/argument binding and policy shape at admission; the agent-session webhook
+validates the embedded policy shape and the tool-name enum, and all use
+`failurePolicy: Fail`. The cube ClusterRole grants the service account access to
+these resources and status updates on `modificationrequests`, so human decisions,
+the deadline/lease controller and policy management can record their results;
+the platform administrator role can manage the change-order singleton, while
+tenant and project roles do not receive it.
 
 A **session policy** is part of the `AgentSession` itself
 (`spec.modificationApproval`): its owner may set the default action, decision
@@ -416,9 +435,12 @@ policies live on their `AgentSession` and are managed through
 
 ## Enabling the MCP endpoint
 
-The MCP component is off by default (`global.componentsEnable.mcp: "false"`). It
-is a separate Deployment in front of the same platform, and it is reached through
-the console's nginx at `/mcp`.
+The resource MCP component is off by default
+(`global.componentsEnable.mcp: "false"`). It is a separate Deployment in front of
+the same platform, and it is reached through the console's nginx at the exact
+`/mcp` path. Cube's platform MCP is independent of that switch and is reached at
+the exact `/mcp/platform` path; the nginx locations use exact matches so a
+resource-session credential and a platform grant can never cross surfaces.
 
 ```console
 helm upgrade kubecube . -n kubecube-system \

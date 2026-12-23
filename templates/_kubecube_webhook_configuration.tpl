@@ -277,5 +277,27 @@ webhooks:
         resources:
           - modificationapprovalpolicies
     sideEffects: None
+  - admissionReviewVersions:
+      - v1
+    clientConfig:
+      {{- include "kubecube.webhook.caBundle" . | nindent 6 }}
+      service:
+        name: kubecube
+        namespace: {{ template "kubecube.namespace" . }}
+        port: {{ .Values.kubecube.args.webhookServerPort }}
+        path: /validate-app-kubecube-io-v1-changeapprovalpolicy
+    failurePolicy: Fail
+    name: vchangeapprovalpolicy.app.kubecube.io
+    rules:
+      - apiGroups:
+          - app.kubecube.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - changeapprovalpolicies
+    sideEffects: None
 ---
 {{- end -}}

@@ -67,6 +67,20 @@
   Forbidden informer error
 
 ## Feature
+- route the two MCP surfaces by exact path: `/mcp` stays on the optional
+  resource MCP component, while `/mcp/platform` goes to cube and remains
+  available when `global.componentsEnable.mcp` is off; the two credentials
+  cannot cross surfaces through nginx.
+- add the `ChangeApprovalPolicy` CRD and its validating webhook to the chart,
+  and grant the platform ServiceAccount the object verbs it uses to read and
+  manage the singleton change-order quorum policy.
+- share an independent `KUBECUBE_MCP_ENVIRONMENT_SECRET` between cube and
+  agentenv for the bounded internal environment grant: the chart generates the
+  `kubecube-mcp-environment` Secret when missing, preserves it on upgrade, and
+  references it only from those two Deployments. Cube receives the internal
+  endpoint `http://agentenv.<namespace>.svc.cluster.local:8080/mcp/internal/environment`
+  as `AGENTENV_MCP_INTERNAL_URL`; agentenv verifies grants with the shared key
+  and receives no permission to mint resource MCP session tokens.
 - document what the agentenv platform identity needs from KubeCube: `list
   resourcegroups` in group namespaces for the anchor template-policy checks and
   the explicit legacy-anchor migration, plus get and patch on the recorded

@@ -1412,6 +1412,21 @@ rules:
       - deletecollection
       - patch
       - update
+  # The platform change-order approval singleton. Only a platform administrator
+  # configures it; tenant and project roles do not receive it.
+  - apiGroups:
+      - "*" #app.kubecube.io
+    resources:
+      - changeapprovalpolicies
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - delete
+      - deletecollection
+      - patch
+      - update
   - apiGroups:
       - "*"
     resources:

@@ -148,6 +148,15 @@ spec:
                   name: {{ $secretName }}
                   key: ENC_KEY
                   optional: true
+            # The shared HMAC secret for cube's bounded internal environment
+            # grants. AgentEnv verifies grants with it; it can never mint a
+            # resource MCP session token with this key. Only cube and this
+            # backend reference the Secret.
+            - name: KUBECUBE_MCP_ENVIRONMENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kubecube.mcpEnvironmentSecretName" . }}
+                  key: {{ required "agentenv.mcpEnvironmentSecret.key must name the internal environment signing key" .Values.agentenv.mcpEnvironmentSecret.key }}
             {{- if eq $mode "explicit" }}
             - name: CUBE_SERVICE_ACCESS_KEY
               valueFrom:

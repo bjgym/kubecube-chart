@@ -220,10 +220,12 @@ kubecube:
     downloadChartsUrl: "https://kubecube.nos-eastchina1.126.net/helm-chart/third/third-charts.tar.gz" # todo: this value can be removed
     pivotCubeSvc: kubecube:7443 # todo: this value can be removed
     jwtSecret: "56F0D8DB90241C6E"
-    # Public MCP endpoint of the optional agent environment component's
-    # group-scoped surface, advertised by the agent_environment session tool.
-    # Empty derives from agentenv.publicBaseURL or the console OAuth host plus
-    # /api/v1/agentenv/mcp/group.
+    # Legacy public group-scoped environment MCP URL kept as the
+    # AGENTENV_GROUP_MCP_URL fallback for older cube builds. New cube advertises
+    # the unified /mcp endpoint and uses AGENTENV_MCP_INTERNAL_URL for internal
+    # execution. Empty derives from agentenv.publicBaseURL or the console OAuth
+    # host plus /api/v1/agentenv/mcp/group; current deployments normally leave
+    # it empty.
     agentenvGroupMCPURL: ""
     retainMemberClusterResource: "true"
     # Whether the pivot installs its member-side resources into a cluster it is
@@ -571,6 +573,19 @@ agentenv:
   # <publicBaseURL>/mcp; set this when the public URL differs from the console entry.
   mcpURL: ""
   pivotCluster: ""
+  # The internal endpoint cube calls to execute an authorized environment tool.
+  # Empty derives http://agentenv.<namespace>.svc.cluster.local:8080/mcp/internal/environment,
+  # which is the surface agentenv mounts and cube reads through
+  # AGENTENV_MCP_INTERNAL_URL in pkg/apiserver/cubeapi/agent/environment.go.
+  internalMCPURL: ""
+  # The independent HMAC key cube signs and agentenv verifies the bounded
+  # internal environment grant with. The chart creates the Secret when the
+  # component is enabled, preserves an existing value on upgrade, and places no
+  # value in this file. Only the cube and agentenv Deployments reference it;
+  # kubecube-mcp, the console and AgentEnv's local orchestrator Role never do.
+  mcpEnvironmentSecret:
+    secretName: kubecube-mcp-environment
+    key: KUBECUBE_MCP_ENVIRONMENT_SECRET
   # Local pivot-cluster orchestration. When cubeServiceAccount.accessKey and
   # secretKey are both empty, agentenv uses the dedicated agentenv-orchestrator
   # ServiceAccount and its Projected rotating token instead of a KubeCube OpenAPI

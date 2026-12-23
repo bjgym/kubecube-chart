@@ -275,3 +275,26 @@ none
 {{- end -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+The in-cluster endpoint cube calls to execute environment tools. Its path is
+the internal surface agentenv mounts at /mcp/internal/environment; cube reads
+this URL through AGENTENV_MCP_INTERNAL_URL in
+pkg/apiserver/cubeapi/agent/environment.go. It is internal only and is not the
+public /mcp or /mcp/platform surface.
+*/}}
+{{- define "kubecube.agentenvInternalMCPURL" -}}
+{{- if .Values.agentenv.internalMCPURL -}}
+{{- .Values.agentenv.internalMCPURL -}}
+{{- else -}}
+{{- printf "http://agentenv.%s.svc.cluster.local:8080/mcp/internal/environment" (include "kubecube.namespace" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The Secret name shared by cube and agentenv for signing and verifying the
+bounded internal environment grant. Only those two Deployments read it.
+*/}}
+{{- define "kubecube.mcpEnvironmentSecretName" -}}
+{{- default "kubecube-mcp-environment" .Values.agentenv.mcpEnvironmentSecret.secretName -}}
+{{- end -}}
