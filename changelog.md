@@ -1,6 +1,13 @@
 # v1.8.3
 
 ## Fix
+- re-release 1.1.46: ships the console image `frontend:v1.8.2-20261224-amd64-db2c0a1`,
+  built from the deployed nginx base with only the rebuilt `public/` tree copied in
+  (old hashed assets, `dev-plugins/` and `nginx.conf` preserved). It carries the
+  namespace-onboarding modal binding and the lazy mock-fixture import that stops the
+  console blanking on a plain-HTTP private address. No template behaviour changes.
+
+## Fix
 - re-release 1.1.45: documents the measured Calico IPIP source in the values
   comment and ships the version bump needed to persist
   `agentenv.local.pool.proxySourceCIDRs` in the release. No template behaviour
