@@ -1,6 +1,16 @@
 # v1.8.3
 
 ## Fix
+- align the AgentEnv local orchestrator Role with `platform/local_service.go`:
+  ordinary workspace resources carry only get/patch/delete (GET/PATCH/DELETE),
+  Pods are get/list only (no watch), and `pods/proxy` carries get/create/update so
+  the PUT seed/env path is allowed; remove `agentenvironments` create/update and
+  every other verb the local service never calls. Keep the workspace Namespace
+  across Helm disable, mode switch and uninstall with
+  `helm.sh/resource-policy: keep`, and mark it
+  `kubecube.io/agentenv-workspace: "true"` so a later enable refuses to adopt an
+  unrelated existing namespace. Preserve the platform-written tenant/project
+  space labels unless workspace ownership is configured explicitly.
 - add the default AgentEnv local pivot-cluster service identity mode: when no
   explicit `agentenv.cubeServiceAccount` AK/SK pair is configured, the
   `agentenv` backend runs as the dedicated `agentenv-orchestrator`

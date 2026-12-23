@@ -591,6 +591,8 @@ agentenv:
       # unowned platform namespace that only platform administrators can select
       # (it can later be onboarded into a project, and later upgrades preserve
       # those labels). The two values must be set together, never one alone.
+      # The workspace is retained across disable/switch/uninstall; an unrelated
+      # existing namespace with the same name is never adopted.
       tenant: ""
       project: ""
   # Dedicated container listener serving /llm/* and the environment-scoped /mcp gateway

@@ -349,6 +349,17 @@ administrators, which can be onboarded into a project later and keeps that
 ownership on upgrades. `agentenv.local.enabled: false` turns the local identity
 off while leaving explicit AK/SK mode available.
 
+The dedicated `agentenv-workloads` Namespace is marked
+`helm.sh/resource-policy: keep` and retained when AgentEnv is disabled, when the
+mode switches between local and explicit AK/SK, and on Helm uninstall. It also
+carries `kubecube.io/agentenv-workspace: "true"`; a later enable refuses to
+adopt an existing namespace with that name unless it carries the marker or this
+release's Helm ownership, so an unrelated existing space is never taken over.
+The local Role exposes only the calls the local ServiceAccount client makes
+(GET/PATCH/DELETE on workspace resources, Pod get/list, and `pods/proxy`
+get/create/update for envd seed/env sync); it has no wildcard, no Namespace
+creation, no cluster-scoped RBAC and no platform-administrator grant.
+
 `kubecube.env.agentenvGroupMCPURL` names the public environment MCP endpoint
 advertised by the session's `agent_environment` tool; empty derives it from
 `agentenv.publicBaseURL` or the console OAuth host plus

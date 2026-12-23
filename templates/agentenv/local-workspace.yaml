@@ -1,44 +1,67 @@
-{{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
-{{- $mode := include "kubecube.agentenvCredentialMode" . }}
-{{- include "kubecube.agentenvLocalWorkspaceOwnership" . }}
+{{- $enabled := eq (include "kubecube.agentenvEnabled" .) "true" }}
 {{- $namespace := include "kubecube.agentenvLocalNamespace" . }}
-{{- $tenant := trim (default "" .Values.agentenv.local.workspace.tenant) }}
-{{- $project := trim (default "" .Values.agentenv.local.workspace.project) }}
 {{- $existing := lookup "v1" "Namespace" "" $namespace }}
 {{- $existingLabels := dict }}
-{{- if and $existing $existing.metadata $existing.metadata.labels }}
+{{- $existingAnnotations := dict }}
+{{- if and $existing $existing.metadata }}
+{{- if $existing.metadata.labels }}
 {{- $existingLabels = $existing.metadata.labels }}
 {{- end }}
-{{- $owned := and $tenant $project }}
-{{- if not $owned }}
-{{- $existingOwner := index $existingLabels "kubecube.io/namespace-owner" | default "" }}
-{{- $existingTenant := index $existingLabels "kubecube.io/namespace-tenant" | default "" }}
-{{- $existingLevel := index $existingLabels "kubecube.io/namespace-level" | default "" }}
-{{- if and (hasPrefix "project-" $existingOwner) $existingTenant (eq $existingLevel "space") }}
-{{- $tenant = $existingTenant }}
-{{- $project = trimPrefix "project-" $existingOwner }}
+{{- if $existing.metadata.annotations }}
+{{- $existingAnnotations = $existing.metadata.annotations }}
 {{- end }}
 {{- end }}
-{{- if or (eq $mode "local") $existing }}
+{{- $marked := eq (index $existingAnnotations "kubecube.io/agentenv-workspace" | default "") "true" }}
+{{- $ownedByRelease := and (eq (index $existingAnnotations "meta.helm.sh/release-name" | default "") .Release.Name) (eq (index $existingAnnotations "meta.helm.sh/release-namespace" | default "") .Release.Namespace) }}
+{{- $ours := and $existing (or $marked $ownedByRelease) }}
+{{- if and $enabled $existing (not $ours) }}
+{{- fail (printf "namespace %q already exists without the AgentEnv workspace marker; refusing to adopt an unrelated namespace" $namespace) }}
+{{- end }}
+{{- $mode := "none" }}
+{{- $tenant := trim (default "" .Values.agentenv.local.workspace.tenant) }}
+{{- $project := trim (default "" .Values.agentenv.local.workspace.project) }}
+{{- if $enabled }}
+{{- include "kubecube.agentenvLocalWorkspaceOwnership" . }}
+{{- $mode = include "kubecube.agentenvCredentialMode" . }}
+{{- end }}
+{{- if or $enabled $ours }}
+{{- $labels := dict }}
+{{- if $existingLabels }}
+{{- $labels = deepCopy $existingLabels }}
+{{- end }}
+{{- $_ := set $labels "kubecube.io/app" "agentenv" }}
+{{- if and $enabled $tenant $project }}
+{{- $_ := set $labels "kubecube.io/namespace-owner" (printf "project-%s" $project) }}
+{{- $_ := set $labels "kubecube.io/namespace-tenant" $tenant }}
+{{- $_ := set $labels "kubecube.io/namespace-level" "space" }}
+{{- end }}
+{{- $annotations := dict }}
+{{- range $key, $value := $existingAnnotations }}
+{{- if not (hasPrefix "meta.helm.sh/" $key) }}
+{{- $_ := set $annotations $key $value }}
+{{- end }}
+{{- end }}
+{{- $_ := set $annotations "helm.sh/resource-policy" "keep" }}
+{{- $_ := set $annotations "kubecube.io/agentenv-workspace" "true" }}
 # agentenv-workloads is the one namespace the local orchestrator ServiceAccount
-# is bound in. The ownership labels are the space model KubeCube reads for a
-# project's spaces (ownership.SpaceLabels): a real platform user who belongs to
-# that tenant/project can select it, and no other tenant can. When no labels are
-# set the namespace stays unowned and only a platform administrator can select
-# it; an ownership written later by the platform is preserved on upgrades.
+# is bound in. It is kept when the component is switched off, when local mode is
+# disabled or replaced by the legacy AK/SK mode, and on Helm uninstall; Helm
+# therefore never deletes it. The ownership marker lets a later enable distinguish
+# this workspace from an unrelated namespace that already has the same name: an
+# existing namespace without the marker (or without this release's Helm
+# ownership) is refused rather than adopted. The ownership labels are the KubeCube
+# space model (ownership.SpaceLabels): a real user in that tenant/project can
+# select it, no other tenant can, and leaving both values empty keeps it visible
+# to platform administrators only.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ $namespace }}
+  annotations:
+    {{- toYaml $annotations | nindent 4 }}
   labels:
-    kubecube.io/app: agentenv
-    {{- if and $tenant $project }}
-    kubecube.io/namespace-owner: {{ printf "project-%s" $project | quote }}
-    kubecube.io/namespace-tenant: {{ $tenant | quote }}
-    kubecube.io/namespace-level: space
-    {{- end }}
-{{- end }}
-{{- if eq $mode "local" }}
+    {{- toYaml $labels | nindent 4 }}
+{{- if and $enabled (eq $mode "local") }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -49,32 +72,33 @@ metadata:
     kubecube.io/app: agentenv
     kubecube.io/component: agentenv-orchestrator
 rules:
-  # The environment resources the local orchestrator renders into the one
-  # workspace namespace: runtime Deployment/StatefulSet/DaemonSet, Services,
-  # Secrets, ConfigMaps, PVCs, NetworkPolicies, preview Ingresses and the
-  # AgentEnvironment anchor. It cannot create Namespaces, Roles or
-  # ClusterRoleBindings, and no rule carries a wildcard.
+  # These are the exact resources and HTTP methods the local ServiceAccount
+  # client allows (platform/local_service.go validateLocalResource): GET -> get,
+  # PATCH -> patch, DELETE -> delete. No create/update is granted where the client
+  # has no such call, and no rule carries a wildcard or reaches outside the
+  # workspace. Pods are read-only (runtime Pod lookup); pods/proxy carries the
+  # envd calls: GET get, POST create, and PUT update for the seed/env sync path.
   - apiGroups: [""]
     resources: [services, configmaps, secrets, persistentvolumeclaims]
-    verbs: [get, create, update, patch, delete]
+    verbs: [get, patch, delete]
   - apiGroups: [""]
     resources: [pods]
-    verbs: [get, list, watch]
+    verbs: [get, list]
   - apiGroups: [""]
     resources: [pods/proxy]
-    verbs: [get, create]
+    verbs: [get, create, update]
   - apiGroups: [apps]
     resources: [deployments, statefulsets, daemonsets]
-    verbs: [get, create, update, patch, delete]
+    verbs: [get, patch, delete]
   - apiGroups: [batch]
     resources: [jobs]
-    verbs: [get, create, update, patch, delete]
+    verbs: [get, patch, delete]
   - apiGroups: [networking.k8s.io]
     resources: [networkpolicies, ingresses]
-    verbs: [get, create, update, patch, delete]
+    verbs: [get, patch, delete]
   - apiGroups: [app.kubecube.io]
     resources: [agentenvironments]
-    verbs: [get, create, update, patch, delete]
+    verbs: [get, patch, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

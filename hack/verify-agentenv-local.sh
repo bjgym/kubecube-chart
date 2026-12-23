@@ -135,6 +135,19 @@ def container_env(spec):
     return {e['name']: e for e in spec['containers'][0].get('env', [])}
 
 
+def check_kept_namespace(docs, label):
+    ns = objects(docs, 'Namespace', 'agentenv-workloads')
+    if len(ns) != 1:
+        fail('%s: missing agentenv-workloads Namespace' % label)
+        return None
+    annotations = ns[0].get('metadata', {}).get('annotations', {})
+    if annotations.get('helm.sh/resource-policy') != 'keep':
+        fail('%s: workspace Namespace must carry helm.sh/resource-policy=keep' % label)
+    if annotations.get('kubecube.io/agentenv-workspace') != 'true':
+        fail('%s: workspace Namespace must carry the agentenv ownership marker' % label)
+    return ns[0]
+
+
 def check_local_mode(docs, label, labels_expected):
     sa = objects(docs, 'ServiceAccount', 'agentenv-orchestrator', 'kubecube-system')
     if len(sa) != 1:
@@ -149,6 +162,22 @@ def check_local_mode(docs, label, labels_expected):
     if objects(docs, 'ClusterRole', 'agentenv-orchestrator') or objects(docs, 'ClusterRoleBinding', 'agentenv-orchestrator'):
         fail('%s: local identity must not have cluster-scoped RBAC' % label)
     if roles:
+        expected_rules = {
+            ('', 'configmaps'): {'get', 'patch', 'delete'},
+            ('', 'persistentvolumeclaims'): {'get', 'patch', 'delete'},
+            ('', 'secrets'): {'get', 'patch', 'delete'},
+            ('', 'services'): {'get', 'patch', 'delete'},
+            ('', 'pods'): {'get', 'list'},
+            ('', 'pods/proxy'): {'get', 'create', 'update'},
+            ('apps', 'daemonsets'): {'get', 'patch', 'delete'},
+            ('apps', 'deployments'): {'get', 'patch', 'delete'},
+            ('apps', 'statefulsets'): {'get', 'patch', 'delete'},
+            ('batch', 'jobs'): {'get', 'patch', 'delete'},
+            ('networking.k8s.io', 'ingresses'): {'get', 'patch', 'delete'},
+            ('networking.k8s.io', 'networkpolicies'): {'get', 'patch', 'delete'},
+            ('app.kubecube.io', 'agentenvironments'): {'get', 'patch', 'delete'},
+        }
+        actual_rules = {}
         for rule in roles[0].get('rules', []):
             resources = rule.get('resources', [])
             groups = rule.get('apiGroups', [])
@@ -159,6 +188,11 @@ def check_local_mode(docs, label, labels_expected):
                 fail('%s: local Role grants namespace or cluster RBAC creation: %s' % (label, resources))
             if 'platform-admin' in resources or 'platform-admin' in verbs:
                 fail('%s: local Role reaches platform-admin' % label)
+            for group in groups:
+                for resource in resources:
+                    actual_rules[(group, resource)] = set(verbs)
+        if actual_rules != expected_rules:
+            fail('%s: local Role rules differ from the local_service.go allowlist: %r' % (label, actual_rules))
     if bindings:
         binding = bindings[0]
         if binding.get('roleRef', {}).get('kind') != 'Role':
@@ -167,11 +201,9 @@ def check_local_mode(docs, label, labels_expected):
         if len(subjects) != 1 or subjects[0].get('kind') != 'ServiceAccount' or subjects[0].get('name') != 'agentenv-orchestrator' or subjects[0].get('namespace') != 'kubecube-system':
             fail('%s: RoleBinding must bind only agentenv-orchestrator in kubecube-system' % label)
 
-    ns = objects(docs, 'Namespace', 'agentenv-workloads')
-    if len(ns) != 1:
-        fail('%s: missing agentenv-workloads Namespace' % label)
-    else:
-        got = ns[0].get('metadata', {}).get('labels', {})
+    ns = check_kept_namespace(docs, label)
+    if ns:
+        got = ns.get('metadata', {}).get('labels', {})
         for key, value in labels_expected.items():
             if got.get(key) != value:
                 fail('%s: Namespace label %s=%r, want %r' % (label, key, got.get(key), value))
@@ -253,8 +285,7 @@ if local_names != upgrade_names:
 legacy = load('legacy.yaml')
 if objects(legacy, 'ServiceAccount', 'agentenv-orchestrator') or objects(legacy, 'Role', 'agentenv-orchestrator'):
     fail('legacy: explicit AK/SK must not render the local identity')
-if objects(legacy, 'Namespace', 'agentenv-workloads'):
-    fail('legacy: explicit AK/SK must not render the local workspace')
+check_kept_namespace(legacy, 'legacy')
 dep = deployment(legacy)
 if dep:
     spec = dep['spec']['template']['spec']
@@ -271,6 +302,7 @@ if dep:
 off = load('off.yaml')
 if objects(off, 'ServiceAccount', 'agentenv-orchestrator') or objects(off, 'Role', 'agentenv-orchestrator'):
     fail('off: local.enabled=false must remove the local identity')
+check_kept_namespace(off, 'off')
 dep = deployment(off)
 if dep:
     spec = dep['spec']['template']['spec']
@@ -293,6 +325,11 @@ else:
         names = archive.getnames()
     if not any(name.endswith('templates/agentenv/local-workspace.yaml') for name in names):
         fail('package: packaged chart lacks local-workspace.yaml')
+    with tarfile.open(os.path.join(workdir, packages[0])) as archive:
+        member = archive.extractfile([n for n in archive.getnames() if n.endswith('templates/agentenv/local-workspace.yaml')][0])
+        template = member.read().decode('utf-8')
+    if 'refusing to adopt an unrelated namespace' not in template:
+        fail('package: workspace adoption guard is missing from the packaged template')
 
 if failures:
     for item in failures:
