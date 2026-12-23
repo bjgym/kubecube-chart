@@ -17,6 +17,9 @@
   DaemonSet mounts `/run/containerd/containerd.sock` instead of a Docker socket
   that is absent on the control-plane node; it tolerates every node, so the
   Docker default cannot start there
+- grant the warden's chart-install role the monitoring resources and dashboard
+  objects the monitoring addon charts create, and `deletecollection` on
+  `cuberesourcequota` so quota cleanup stops returning Forbidden
 
 ## Feature
 - document what the agentenv platform identity needs from KubeCube: `list
