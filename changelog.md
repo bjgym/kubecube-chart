@@ -1,6 +1,13 @@
 # v1.8.3
 
 ## Fix
+- restore `create` on every AgentEnv local-orchestrator resource the client
+  creates with server-side-apply PATCH: Kubernetes checks both `create` and
+  `patch` when PATCH creates an absent object, so removing `create` made the
+  first environment anchor fail with 403 (observed on env-10e0c831). Keep
+  `get`/`patch`/`delete` plus that required `create`, no `update` except
+  `pods/proxy` (PUT seed/env sync), and no wildcard; the regression check now
+  asserts this SSA `create` requirement explicitly.
 - align the AgentEnv local orchestrator Role with `platform/local_service.go`:
   ordinary workspace resources carry only get/patch/delete (GET/PATCH/DELETE),
   Pods are get/list only (no watch), and `pods/proxy` carries get/create/update so

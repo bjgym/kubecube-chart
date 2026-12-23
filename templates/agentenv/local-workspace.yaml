@@ -74,13 +74,17 @@ metadata:
 rules:
   # These are the exact resources and HTTP methods the local ServiceAccount
   # client allows (platform/local_service.go validateLocalResource): GET -> get,
-  # PATCH -> patch, DELETE -> delete. No create/update is granted where the client
-  # has no such call, and no rule carries a wildcard or reaches outside the
+  # PATCH -> patch, DELETE -> delete. Kubernetes authorizes a server-side-apply
+  # PATCH that creates an absent object as both `create` and `patch`; the `create`
+  # verb is therefore required on every SSA-created resource even though the
+  # client only sends PATCH. Removing it makes the first anchor/environment create
+  # fail with 403 (observed on env-10e0c831). No `update` is granted where the
+  # client has no PUT call, and no rule carries a wildcard or reaches outside the
   # workspace. Pods are read-only (runtime Pod lookup); pods/proxy carries the
   # envd calls: GET get, POST create, and PUT update for the seed/env sync path.
   - apiGroups: [""]
     resources: [services, configmaps, secrets, persistentvolumeclaims]
-    verbs: [get, patch, delete]
+    verbs: [get, create, patch, delete]
   - apiGroups: [""]
     resources: [pods]
     verbs: [get, list]
@@ -89,16 +93,16 @@ rules:
     verbs: [get, create, update]
   - apiGroups: [apps]
     resources: [deployments, statefulsets, daemonsets]
-    verbs: [get, patch, delete]
+    verbs: [get, create, patch, delete]
   - apiGroups: [batch]
     resources: [jobs]
-    verbs: [get, patch, delete]
+    verbs: [get, create, patch, delete]
   - apiGroups: [networking.k8s.io]
     resources: [networkpolicies, ingresses]
-    verbs: [get, patch, delete]
+    verbs: [get, create, patch, delete]
   - apiGroups: [app.kubecube.io]
     resources: [agentenvironments]
-    verbs: [get, patch, delete]
+    verbs: [get, create, patch, delete]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

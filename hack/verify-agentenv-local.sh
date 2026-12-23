@@ -37,6 +37,12 @@
 # render reachable. The workspace must carry the KubeCube space ownership labels
 # when a tenant/project is named, and must not carry them when it is not.
 #
+# Regression guard: Kubernetes authorizes a server-side-apply PATCH that creates
+# an absent object as both `create` and `patch`. Every SSA-created whitelist
+# resource must therefore keep `create` in the Role (removing it once caused the
+# env-10e0c831 anchor 403). The exact rule-map assertion below fails if `create`
+# is dropped again, or if an unused `update`/other verb creeps back in.
+#
 # Usage: hack/verify-agentenv-local.sh
 
 set -euo pipefail
@@ -162,20 +168,24 @@ def check_local_mode(docs, label, labels_expected):
     if objects(docs, 'ClusterRole', 'agentenv-orchestrator') or objects(docs, 'ClusterRoleBinding', 'agentenv-orchestrator'):
         fail('%s: local identity must not have cluster-scoped RBAC' % label)
     if roles:
+        # SSA PATCH that creates an absent object is authorized as both create
+        # and patch. These whitelisted resources are all created through SSA, so
+        # their create verb is mandatory; a regression that removes it fails here
+        # (env-10e0c831 anchor 403). No resource has update except pods/proxy.
         expected_rules = {
-            ('', 'configmaps'): {'get', 'patch', 'delete'},
-            ('', 'persistentvolumeclaims'): {'get', 'patch', 'delete'},
-            ('', 'secrets'): {'get', 'patch', 'delete'},
-            ('', 'services'): {'get', 'patch', 'delete'},
+            ('', 'configmaps'): {'get', 'create', 'patch', 'delete'},
+            ('', 'persistentvolumeclaims'): {'get', 'create', 'patch', 'delete'},
+            ('', 'secrets'): {'get', 'create', 'patch', 'delete'},
+            ('', 'services'): {'get', 'create', 'patch', 'delete'},
             ('', 'pods'): {'get', 'list'},
             ('', 'pods/proxy'): {'get', 'create', 'update'},
-            ('apps', 'daemonsets'): {'get', 'patch', 'delete'},
-            ('apps', 'deployments'): {'get', 'patch', 'delete'},
-            ('apps', 'statefulsets'): {'get', 'patch', 'delete'},
-            ('batch', 'jobs'): {'get', 'patch', 'delete'},
-            ('networking.k8s.io', 'ingresses'): {'get', 'patch', 'delete'},
-            ('networking.k8s.io', 'networkpolicies'): {'get', 'patch', 'delete'},
-            ('app.kubecube.io', 'agentenvironments'): {'get', 'patch', 'delete'},
+            ('apps', 'daemonsets'): {'get', 'create', 'patch', 'delete'},
+            ('apps', 'deployments'): {'get', 'create', 'patch', 'delete'},
+            ('apps', 'statefulsets'): {'get', 'create', 'patch', 'delete'},
+            ('batch', 'jobs'): {'get', 'create', 'patch', 'delete'},
+            ('networking.k8s.io', 'ingresses'): {'get', 'create', 'patch', 'delete'},
+            ('networking.k8s.io', 'networkpolicies'): {'get', 'create', 'patch', 'delete'},
+            ('app.kubecube.io', 'agentenvironments'): {'get', 'create', 'patch', 'delete'},
         }
         actual_rules = {}
         for rule in roles[0].get('rules', []):

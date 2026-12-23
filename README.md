@@ -357,8 +357,11 @@ adopt an existing namespace with that name unless it carries the marker or this
 release's Helm ownership, so an unrelated existing space is never taken over.
 The local Role exposes only the calls the local ServiceAccount client makes
 (GET/PATCH/DELETE on workspace resources, Pod get/list, and `pods/proxy`
-get/create/update for envd seed/env sync); it has no wildcard, no Namespace
-creation, no cluster-scoped RBAC and no platform-administrator grant.
+get/create/update for envd seed/env sync) plus `create` on the resources the
+client creates through server-side-apply PATCH; Kubernetes authorizes such a
+PATCH as both `create` and `patch`, so removing `create` breaks the first
+environment anchor with 403. It has no wildcard, no Namespace creation, no
+cluster-scoped RBAC and no platform-administrator grant.
 
 `kubecube.env.agentenvGroupMCPURL` names the public environment MCP endpoint
 advertised by the session's `agent_environment` tool; empty derives it from
