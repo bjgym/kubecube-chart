@@ -1,0 +1,273 @@
+{{- if eq (include "kubecube.agentenvToolSourceEnabled" .) "true" }}
+{{- $namespace := include "kubecube.namespace" . -}}
+{{- $existing := lookup "v1" "Secret" $namespace "agentenv-tools-secrets" -}}
+{{- $token := "" -}}
+{{- if and $existing $existing.data (hasKey $existing.data "AGENTENV_TOOL_SOURCE_TOKEN") -}}
+{{- $token = index $existing.data "AGENTENV_TOOL_SOURCE_TOKEN" | b64dec -}}
+{{- else -}}
+{{- $token = randAlphaNum 48 -}}
+{{- end -}}
+{{- $claimName := default "agentenv-tools-data" .Values.agentenv.toolSource.storage.existingClaim -}}
+{{- $importClaim := .Values.agentenv.toolSource.bootstrap.importClaim -}}
+{{- $credentialSecrets := list -}}
+{{- range .Values.agentenv.toolSource.upstreams }}
+{{- $secretName := (default "" .credentialsSecret) | trim -}}
+{{- if and $secretName (not (has $secretName $credentialSecrets)) -}}
+{{- $credentialSecrets = append $credentialSecrets $secretName -}}
+{{- end -}}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentenv-tools-source
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv-tools
+data:
+  source.json: {{ .Values.agentenv.toolSource | toJson | quote }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: agentenv-tools-secrets
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv-tools
+type: Opaque
+stringData:
+  AGENTENV_TOOL_SOURCE_TOKEN: {{ $token | quote }}
+---
+{{- if not .Values.agentenv.toolSource.storage.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agentenv-tools-data
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv-tools
+  annotations:
+    # Keep the cache across upgrades and while the feature is disabled.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with (default .Values.global.storageClass .Values.agentenv.toolSource.storage.storageClassName) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ default "50Gi" .Values.agentenv.toolSource.storage.size | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentenv-tools
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv-tools
+spec:
+  replicas: 1
+  strategy:
+    # The cache PVC is ReadWriteOnce, so the old Pod must release it before the
+    # replacement starts after an upgrade.
+    type: Recreate
+  selector:
+    matchLabels:
+      kubecube.io/app: agentenv-tools
+  template:
+    metadata:
+      labels:
+        kubecube.io/app: agentenv-tools
+        app: agentenv-tools
+      annotations:
+        checksum/tool-source: {{ .Values.agentenv.toolSource | toJson | sha256sum | quote }}
+    spec:
+      serviceAccountName: agentenv
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 65532
+      {{- with (default .Values.global.nodeSelector .Values.agentenv.nodeSelector) }}
+      nodeSelector:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agentenv.affinity }}
+      affinity:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (concat (default (list) .Values.agentenv.tolerations) (default (list) .Values.global.tolerations)) }}
+      tolerations:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: export-tool-source
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenv "override" .Values.agentenv.image "root" .) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/agentenv", "--export-tool-source"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+          {{- toYaml .Values.agentenv.resources | nindent 12 }}
+          volumeMounts:
+            - name: tool-source-bin
+              mountPath: /opt/tool-source
+      containers:
+        - name: agentenv-tools
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvRuntimeUbuntu "override" "" "root" .) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/opt/tool-source/agentenv", "--tool-source"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+          {{- toYaml .Values.agentenv.resources | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            - name: AGENTENV_TOOL_SOURCE_CONFIG
+              value: /config/source.json
+            - name: AGENTENV_TOOL_SOURCE_DIR
+              value: /data
+            - name: AGENTENV_TOOL_SOURCE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: agentenv-tools-secrets
+                  key: AGENTENV_TOOL_SOURCE_TOKEN
+            - name: HOME
+              value: /tmp/tool-home
+            - name: PATH
+              value: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8090
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8090
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tool-source-bin
+              mountPath: /opt/tool-source
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: config
+              mountPath: /config
+              readOnly: true
+            {{- if $importClaim }}
+            - name: import
+              mountPath: /import
+              readOnly: true
+            {{- end }}
+            {{- range $index, $secretName := $credentialSecrets }}
+            - name: credentials-{{ $index }}
+              mountPath: /credentials/{{ $secretName }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $claimName | quote }}
+        - name: tool-source-bin
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: agentenv-tools-source
+        {{- if $importClaim }}
+        - name: import
+          persistentVolumeClaim:
+            claimName: {{ $importClaim | quote }}
+            readOnly: true
+        {{- end }}
+        {{- range $index, $secretName := $credentialSecrets }}
+        - name: credentials-{{ $index }}
+          secret:
+            secretName: {{ $secretName | quote }}
+            defaultMode: 0400
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentenv-mise
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv-mise
+spec:
+  type: ClusterIP
+  selector:
+    kubecube.io/app: agentenv
+  ports:
+    - name: mise
+      port: {{ .Values.agentenv.gatewayPort | default 8081 | int }}
+      targetPort: llm-proxy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentenv-tools
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv-tools
+spec:
+  type: ClusterIP
+  selector:
+    kubecube.io/app: agentenv-tools
+  ports:
+    - name: http
+      port: 8090
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentenv-tools-ingress
+  namespace: {{ $namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      kubecube.io/app: agentenv-tools
+  policyTypes:
+    - Ingress
+  ingress:
+    # Only the AgentEnv backend proxies tool-source requests from Runtime Pods.
+    - from:
+        - podSelector:
+            matchLabels:
+              kubecube.io/app: agentenv
+      ports:
+        - protocol: TCP
+          port: 8090
+{{- end }}

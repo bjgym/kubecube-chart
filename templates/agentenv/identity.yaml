@@ -1,0 +1,99 @@
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") (eq (include "kubecube.agentenvManagedIdentity" .) "true") }}
+{{- $namespace := include "kubecube.namespace" . -}}
+{{- $user := include "kubecube.agentenvServiceUser" . -}}
+{{- $name := include "kubecube.agentenvServiceSecret" . -}}
+{{- $previous := lookup "v1" "Secret" $namespace $name -}}
+{{- $ak := uuidv4 | replace "-" "" -}}
+{{- $sk := uuidv4 | replace "-" "" -}}
+{{- if $previous -}}
+{{- $annotations := $previous.metadata.annotations | default dict -}}
+{{- if or (ne (index $annotations "meta.helm.sh/release-name") .Release.Name) (ne (index $annotations "meta.helm.sh/release-namespace") .Release.Namespace) -}}
+{{- fail "AgentEnv service Secret belongs to another owner" -}}
+{{- end -}}
+{{- $data := $previous.data | default dict -}}
+{{- $ak = required "AgentEnv service access key missing" $data.CUBE_SERVICE_ACCESS_KEY | b64dec -}}
+{{- $sk = required "AgentEnv service secret key missing" $data.CUBE_SERVICE_SECRET_KEY | b64dec -}}
+{{- end }}
+apiVersion: user.kubecube.io/v1
+kind: User
+metadata:
+  name: {{ $user }}
+spec:
+  displayName: AgentEnv Orchestrator
+  loginType: normal
+  state: normal
+---
+apiVersion: user.kubecube.io/v1
+kind: Key
+metadata:
+  name: {{ $ak | quote }}
+  labels:
+    kubecube.io/user: {{ $user }}
+spec:
+  user: {{ $user }}
+  secretKey: {{ $sk | quote }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+type: Opaque
+stringData:
+  CUBE_SERVICE_ACCESS_KEY: {{ $ak | quote }}
+  CUBE_SERVICE_SECRET_KEY: {{ $sk | quote }}
+{{- $seen := dict -}}
+{{- if and .Values.agentenv.cubeServiceAccount.sharedNamespaces (not (kindIs "slice" .Values.agentenv.cubeServiceAccount.sharedNamespaces)) }}
+{{- fail "agentenv.cubeServiceAccount.sharedNamespaces must be a list" }}
+{{- end }}
+{{- range $ns := .Values.agentenv.cubeServiceAccount.sharedNamespaces }}
+{{- if or (not (kindIs "string" $ns)) (gt (len $ns) 63) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $ns)) (hasKey $seen $ns) }}
+{{- fail "agentenv.cubeServiceAccount.sharedNamespaces must contain unique namespace names" }}
+{{- end }}
+{{- if or (eq $ns (include "kubecube.namespace" $)) (hasPrefix "kube-" $ns) }}
+{{- fail "AgentEnv shared runtime grants cannot target the release or Kubernetes system namespaces" }}
+{{- end }}
+{{- $_ := set $seen $ns true }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $user }}
+  namespace: {{ $ns | quote }}
+rules:
+  - apiGroups: ["app.kubecube.io"]
+    resources: ["agentenvironments"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["pods/proxy"]
+    # envd uses GET for health, POST for execution and PUT to write seed files.
+    verbs: ["get", "create", "update"]
+  # The TTL reaper deletes the resources recorded by the shared runtime.
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $user }}
+  namespace: {{ $ns | quote }}
+subjects:
+  - kind: User
+    apiGroup: rbac.authorization.k8s.io
+    name: {{ $user }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $user }}
+{{- end }}
+{{- end }}

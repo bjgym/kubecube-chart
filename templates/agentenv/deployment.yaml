@@ -1,5 +1,6 @@
 {{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
+{{- $cubeServiceAccountSecret := include "kubecube.agentenvServiceSecret" . -}}
 {{- $pipelineCachePVC := .Values.agentenv.pipeline.cache.existingClaim -}}
 {{- if and (not $pipelineCachePVC) .Values.agentenv.pipeline.cache.enabled -}}
 {{- $pipelineCachePVC = "agentenv-build-cache" -}}
@@ -140,15 +141,32 @@ spec:
             - name: CUBE_SERVICE_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ $secretName }}
+                  name: {{ default $secretName $cubeServiceAccountSecret }}
                   key: CUBE_SERVICE_ACCESS_KEY
+                  {{- if not $cubeServiceAccountSecret }}
                   optional: true
+                  {{- end }}
             - name: CUBE_SERVICE_SECRET_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ $secretName }}
+                  name: {{ default $secretName $cubeServiceAccountSecret }}
                   key: CUBE_SERVICE_SECRET_KEY
+                  {{- if not $cubeServiceAccountSecret }}
                   optional: true
+                  {{- end }}
+            - name: AGENTENV_TOOL_SOURCE_ENABLED
+              value: {{ include "kubecube.agentenvToolSourceEnabled" . | default "false" | quote }}
+            {{- if eq (include "kubecube.agentenvToolSourceEnabled" .) "true" }}
+            - name: AGENTENV_MEMBER_TOOL_GATEWAY
+              value: {{ .Values.agentenv.toolSource.memberGatewayURL | quote }}
+            - name: AGENTENV_TOOL_SOURCE_SERVICE
+              value: "http://agentenv-tools:8090"
+            - name: AGENTENV_TOOL_SOURCE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: agentenv-tools-secrets
+                  key: AGENTENV_TOOL_SOURCE_TOKEN
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz

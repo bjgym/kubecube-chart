@@ -39,7 +39,7 @@ git clone https://github.com/kubecube-io/kubecube-chart.git
 Values are split into three independent layers:
 
 1. `values/profiles/`: cluster role and enabled components. `pivot-core.yaml` installs the six core pivot components, `pivot-full.yaml` enables every component, and `member.yaml` installs a member cluster.
-2. `values/envs/`: cluster topology such as `global.nodeIP`, storage classes, dependency toggles, registry mirroring, and preview DNS placement. `onprem-harbor.yaml`, `cloud-managed.yaml`, `vm-local.yaml`, and `member-cluster.yaml` cover the common environments; `env.example.yaml` is the starting point for a new one.
+2. `values/envs/` contains cluster settings such as `global.nodeIP`, storage classes, dependency toggles, registry mirroring, and preview DNS placement. `onprem-harbor.yaml`, `cloud-managed.yaml`, `vm-local.yaml`, and `member-cluster.yaml` cover common environments. Use [cube.yaml](values/envs/cube.yaml) for the existing Cube cluster and `env.example.yaml` as a starting point for new environments.
 3. Private credential overlays: files named `*.secret.yaml` or `*.secrets.yaml`. Git and chart packaging ignore these patterns. `values/secrets.example.yaml` lists the available keys: JWT secret, kubeconfigs, agentenv service keys, and database password.
 
 Create a private values file for the target cluster and apply the three layers together:
@@ -64,6 +64,60 @@ Set `global.imageRegistryOverride` to mirror all chart images. A prefix such as 
 ### Upgrading with preserved credentials
 
 `helm upgrade --install ... --wait --timeout 10m` applies the rendered manifests and waits for the release to become ready. When chart-managed Secret inputs are empty or still at their documented placeholder, Helm `lookup` retains generated JWT, kubeconfig, agentenv credential, PostgreSQL, encryption-key, and MCP token values across upgrades. Use `global.existingJwtSecret`, `global.existingKubeconfigsSecret`, or `agentenv.db.existingSecret` to reference externally managed Secrets instead.
+
+### Upgrading the existing Cube cluster
+
+Use this command only for the existing `kubecube-system/kubecube` release on chart 1.1.47 at revision 32 or later.
+The compatibility package in `hack/cube/` combines its 1.1.47 templates with this repository's mise gateway, tool source, nginx route and subcharts.
+The parent chart has empty defaults and requires `--reuse-values` to retain the cluster configuration.
+The Cube overlay follows `pivot-full.yaml` to preserve monitoring, logging and cluster onboarding settings.
+
+The Cube overlay enables a Helm-managed service identity. Grant access to existing
+shared workload namespaces on the pivot by editing the **complete** list in
+[`values/envs/cube.yaml`](values/envs/cube.yaml) and running the upgrade below.
+For example, to add `team-runtime` while keeping `mesh-runtime`, use this configuration.
+
+```yaml
+agentenv:
+  cubeServiceAccount:
+    create: true
+    existingSecret: ""
+    sharedNamespaces:
+      - mesh-runtime
+      - team-runtime
+```
+
+Each entry gets a Role and RoleBinding for the same KubeCube user. Drain active
+runtimes before removing an entry. The next upgrade removes its Helm-managed grant
+and leaves the namespace intact. An empty list grants no namespaces. The Role
+includes Pod proxy access and TTL cleanup of runtime objects throughout each
+listed namespace. Reserve these namespaces for runtime workloads. The caller
+still needs permission to deploy. The grant excludes dedicated namespace creation,
+member clusters, resource group operations and optional middleware.
+
+On the first upgrade from the manually configured Cube release, the new identity
+uses distinct names. Helm leaves the old `agentenv-mesh-runtime` user, its key,
+the `agentenv-cube-service` Secret and the manual RoleBinding untouched. After
+verifying the new identity and closing the rollback window, revoke the old key
+and retire those resources, including the original Role. Removing a namespace from
+Helm does not revoke separate manual grants.
+
+From the repository root, run the following with Python 3, PyYAML, Helm 3, kubectl and Skopeo installed.
+The preflight verifies the chart and revision, service identity references,
+target namespaces and Linux AMD64 images from a server-side dry run.
+Verify key validity and authorization by creating a shared test runtime, waiting
+for its AgentEnv status to reach `running`, then deleting it.
+The upgrade runs only if all checks pass.
+
+```console
+export KUBECONFIG="$HOME/.kube/config.cube"
+python3 kubecube-chart/hack/cube/preflight.py &&
+helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.47.tgz \
+  --namespace kubecube-system --reuse-values \
+  -f kubecube-chart/values/profiles/pivot-full.yaml \
+  -f kubecube-chart/values/envs/cube.yaml \
+  --atomic --timeout 20m
+```
 
 ## Install pivot cluster
 
@@ -324,10 +378,20 @@ the console OAuth host (`kubecube.authConfig.global.host`), each with `/mcp`.
 It must be reachable from the environment's cluster; the console nginx already
 serves `/mcp`.
 
-The component also requires `agentenv.cubeServiceAccount.accessKey` and
-`secretKey` (a KubeCube user key) for the platform identity that creates the
-environment; without it the `ai-environments` API answers 503, and the anchor
-migration route answers 503. That identity also checks a bound resource
+With `agentenv.cubeServiceAccount.create` enabled and no supplied credentials,
+Helm creates one KubeCube User without a login password, a Key and the
+`agentenv-orchestrator-keys` Secret for the AgentEnv backend. Upgrades use
+`lookup` to reuse the pair. Protect the Key CR, Secret, Helm release history
+and rendered manifests as confidential. Helm's `--hide-secret` does not redact
+custom Key resources. Keep their contents out of logs and Git.
+
+To manage credentials and RBAC externally, set
+`agentenv.cubeServiceAccount.existingSecret` to the name of a Secret in the release
+namespace containing `CUBE_SERVICE_ACCESS_KEY` and `CUBE_SERVICE_SECRET_KEY`.
+This reference takes precedence over the inline `agentenv.cubeServiceAccount.accessKey`
+and `secretKey` settings. Leave both inline settings empty when using the Secret.
+Without a service identity, even shared environment creation returns HTTP 503
+with `SERVICE_CREDENTIAL_REQUIRED`. That identity also checks a bound resource
 group's template policy through KubeCube `list resourcegroups` in the member
 namespace, and the migration route reads and patches the recorded top-level
 environment resources.

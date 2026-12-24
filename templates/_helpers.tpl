@@ -218,3 +218,13 @@ name, and cube's auto-generated certificate is issued for
 agentenv-secrets
 {{- end -}}
 {{- end -}}
+
+{{/*
+Whether the embedded agentenv tool source should be rendered. The component
+needs both platform switches, and the feature has its own disable switch.
+*/}}
+{{- define "kubecube.agentenvToolSourceEnabled" -}}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.toolSource.enabled) "true") -}}
+true
+{{- end -}}
+{{- end -}}

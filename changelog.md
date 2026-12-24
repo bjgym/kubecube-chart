@@ -1,6 +1,17 @@
 # v1.8.3
 
+## Feature
+- Chart 1.1.41 selects frontend v1.3.9-multi for the separate LLM configuration page.
+  For offline upgrades, mirror `docker-hub.gitee.work/gitee-test/frontend:v1.3.9-multi`
+  before running `helm upgrade`. Verify that 智能体环境 includes LLM配置.
+
 ## Fix
+- AgentEnv v0.1.4 limits automatic stream usage options to Chat Completions so Codex Responses requests pass through unchanged.
+- Provision an AgentEnv orchestration identity with Helm and scope shared runtime
+  permissions to the namespaces in `agentenv.cubeServiceAccount.sharedNamespaces`.
+- Allow AgentEnv to load its KubeCube user key pair from a dedicated Secret.
+  The Cube compatibility package and preflight require both keys for shared runtime creation.
+- Chart 1.1.40 selects frontend v1.3.8-multi to keep tenant changes on the runtime template list.
 - Chart 1.1.39 merges the workspace hotplug monitoring, Alertmanager/alertconfig
   and ingress Service fixes with Gitee's image updates (cube v1.8.3, frontend
   v1.3.7-multi, AgentEnv v0.1.2, Ubuntu runtime v0.1.2, netmgmt v0.1.1) and
