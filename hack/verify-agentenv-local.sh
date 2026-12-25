@@ -29,12 +29,12 @@
 
 # Verify the AgentEnv local-orchestrator contract without a cluster.
 #
-# The local mode is the default one-click identity when no explicit legacy
-# AK/SK is set. It must render the dedicated ServiceAccount in the release
-# namespace, bind it with a namespaced Role in agentenv-workloads only, mount a
-# Projected rotating token only in the agentenv backend, and keep the explicit
-# AK/SK mode, the local-off switch, the component-off switch and the upgrade
-# render reachable. The workspace must carry the KubeCube space ownership labels
+# The local mode is selected when the Helm-provisioned identity is disabled and
+# no explicit legacy AK/SK is set. It must render the dedicated ServiceAccount
+# in the release namespace, bind it with a namespaced Role in agentenv-workloads
+# only, mount a Projected rotating token only in the agentenv backend, and keep
+# the explicit AK/SK mode, the local-off switch, the component-off switch and
+# the upgrade render reachable. The workspace must carry the KubeCube space ownership labels
 # when a tenant/project is named, and must not carry them when it is not.
 #
 # Regression guard: Kubernetes authorizes a server-side-apply PATCH that creates
@@ -64,22 +64,26 @@ render() {
 
 render "$workdir/local.yaml" \
   --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
   --set-string agentenv.local.workspace.tenant=tenant-a \
   --set-string agentenv.local.workspace.project=project-a
 render "$workdir/unowned.yaml" \
-  --set-string global.componentsEnable.agentenv=true
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false
 render "$workdir/legacy.yaml" \
   --set-string global.componentsEnable.agentenv=true \
   --set-string agentenv.cubeServiceAccount.accessKey=ak-test \
   --set-string agentenv.cubeServiceAccount.secretKey=sk-test
 render "$workdir/off.yaml" \
   --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
   --set-string agentenv.local.enabled=false
 render "$workdir/disabled.yaml" \
   --set-string global.componentsEnable.agentenv=false
 render "$workdir/upgrade.yaml" \
   --is-upgrade \
-  --set-string global.componentsEnable.agentenv=true
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false
 
 if helm template "$RELEASE" "$CHART" -n kubecube-system \
   --set-string global.componentsEnable.agentenv=true \

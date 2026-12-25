@@ -1,4 +1,4 @@
-# Full pivot cluster with every platform component and hotplug off.
+# Full pivot cluster with all platform components enabled and hotplugs disabled.
 global:
   componentsEnable:
     kubecube: "true"
@@ -27,3 +27,15 @@ global:
 kubecube:
   env:
     wardenRegisterModeEnable: "true"
+
+agentenv:
+  cubeServiceAccount:
+    create: true
+    sharedNamespaces: []
+  # agentenv-mise exposes the gateway; agentenv-tools caches tool artifacts.
+  toolSource:
+    enabled: true
+    bootstrap:
+      mode: online
+      catalog: default-v1
+    allowOnDemand: true

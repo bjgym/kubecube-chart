@@ -1,4 +1,7 @@
 {{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.netmgmt) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") }}
+{{- if not (has .Values.netmgmt.policyProfile (list "calico" "cilium" "cilium-1.16-standard" "readonly")) }}
+{{- fail "netmgmt.policyProfile must be calico, cilium, cilium-1.16-standard or readonly" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

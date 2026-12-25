@@ -1,6 +1,16 @@
 # v1.8.3
 
+## Feature
+- Chart 1.1.41 selects frontend v1.3.9-multi for the separate LLM configuration page.
+  For offline upgrades, mirror `docker-hub.gitee.work/gitee-test/frontend:v1.3.9-multi`
+  before running `helm upgrade`. Verify that 智能体环境 includes LLM配置.
+
 ## Fix
+- Chart 1.1.42 merges the AgentEnv local-orchestrator identity work with the
+  Helm-provisioned identity and embedded tool source: with
+  `agentenv.cubeServiceAccount.create` enabled and no supplied credentials the
+  Helm-provisioned identity takes precedence; set it to false to select the
+  local identity in `agentenv-workloads`.
 - restore `create` on every AgentEnv local-orchestrator resource the client
   creates with server-side-apply PATCH: Kubernetes checks both `create` and
   `patch` when PATCH creates an absent object, so removing `create` made the
@@ -18,10 +28,10 @@
   `kubecube.io/agentenv-workspace: "true"` so a later enable refuses to adopt an
   unrelated existing namespace. Preserve the platform-written tenant/project
   space labels unless workspace ownership is configured explicitly.
-- add the default AgentEnv local pivot-cluster service identity mode: when no
-  explicit `agentenv.cubeServiceAccount` AK/SK pair is configured, the
-  `agentenv` backend runs as the dedicated `agentenv-orchestrator`
-  ServiceAccount with its Projected, rotated token mounted only at the standard
+- add the AgentEnv local pivot-cluster service identity mode: when
+  `agentenv.cubeServiceAccount.create` is false and no explicit
+  `agentenv.cubeServiceAccount` AK/SK pair is configured, the `agentenv` backend
+  runs as the dedicated `agentenv-orchestrator` ServiceAccount with its Projected, rotated token mounted only at the standard
   in-cluster path; the token is bound by a minimal namespaced Role in
   `agentenv-workloads` (no Namespace creation, no ClusterRole/RoleBinding, no
   wildcard, no platform-admin grant). Explicit AK/SK deployments keep the
@@ -31,6 +41,17 @@
   workspace ownership label set across upgrades. `agentenv.local.workspace`
   tenant/project labels make the workspace selectable as a real project space
   without sharing it across tenants.
+- AgentEnv v0.1.4 limits automatic stream usage options to Chat Completions so Codex Responses requests pass through unchanged.
+- Provision an AgentEnv orchestration identity with Helm and scope shared runtime
+  permissions to the namespaces in `agentenv.cubeServiceAccount.sharedNamespaces`.
+- Allow AgentEnv to load its KubeCube user key pair from a dedicated Secret.
+  The Cube compatibility package and preflight require both keys for shared runtime creation.
+- Chart 1.1.40 selects frontend v1.3.8-multi to keep tenant changes on the runtime template list.
+- Chart 1.1.39 merges the workspace hotplug monitoring, Alertmanager/alertconfig
+  and ingress Service fixes with Gitee's image updates (cube v1.8.3, frontend
+  v1.3.7-multi, AgentEnv v0.1.2, Ubuntu runtime v0.1.2, netmgmt v0.1.1) and
+  netmgmt policy profiles; both trees had independently reached 1.1.38 with
+  different content, so the merged chart takes the next patch version.
 - make the bundled ingress controller's Service type configurable through
   `global.ingressControllerServiceType` (default stays `LoadBalancer`), so an
   installation with no cloud load balancer can select `NodePort` instead of
@@ -65,8 +86,18 @@
   `AlertmanagerConfig` objects (get/list/watch on the source, create/update/
   delete for space copies); without this the controller logged a continuous
   Forbidden informer error
+- Chart 1.1.38 selects cube v1.8.3 to fix WebSocket upgrades through the cluster proxy, including noVNC.
 
 ## Feature
+- Chart 1.1.37 selects frontend v1.3.7-multi for runtime template copying.
+- Chart 1.1.36 uses AgentEnv and the Ubuntu runtime v0.1.2 with frontend v1.3.6-multi for provider-bound CLI catalogs, per-model Responses support and offline DSH profiles.
+- Frontend v1.3.5-multi distinguishes runtime bootstrap failures from Pod readiness and refreshes provisioning status.
+- Frontend v1.3.4-multi uses searchable workspace tenant lists for Multica and Mesh credentials.
+- Frontend v1.3.3-multi validates runtime names and checks manually entered source namespaces before provisioning.
+- Frontend v1.3.2-multi loads mock data only in mock mode so the login page can open on HTTP NodePorts without crypto.randomUUID.
+- Chart 1.1.31 pairs AgentEnv v0.1.1 with frontend v1.3.1-multi for independent Multica and Mesh configuration in environment templates.
+- Chart 1.1.30 selects netmgmt v0.1.1. Use `netmgmt.policyProfile` to verify
+  Calico or Cilium or to explicitly disable writes. The VM overlay selects Calico.
 - route the two MCP surfaces by exact path: `/mcp` stays on the optional
   resource MCP component, while `/mcp/platform` goes to cube and remains
   available when `global.componentsEnable.mcp` is off; the two credentials
