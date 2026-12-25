@@ -64,22 +64,26 @@ render() {
 
 render "$workdir/local.yaml" \
   --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
   --set-string agentenv.local.workspace.tenant=tenant-a \
   --set-string agentenv.local.workspace.project=project-a
 render "$workdir/unowned.yaml" \
-  --set-string global.componentsEnable.agentenv=true
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false
 render "$workdir/legacy.yaml" \
   --set-string global.componentsEnable.agentenv=true \
   --set-string agentenv.cubeServiceAccount.accessKey=ak-test \
   --set-string agentenv.cubeServiceAccount.secretKey=sk-test
 render "$workdir/off.yaml" \
   --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
   --set-string agentenv.local.enabled=false
 render "$workdir/disabled.yaml" \
   --set-string global.componentsEnable.agentenv=false
 render "$workdir/upgrade.yaml" \
   --is-upgrade \
-  --set-string global.componentsEnable.agentenv=true
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false
 
 if helm template "$RELEASE" "$CHART" -n kubecube-system \
   --set-string global.componentsEnable.agentenv=true \

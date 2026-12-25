@@ -1,6 +1,7 @@
 {{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
 {{- $mode := include "kubecube.agentenvCredentialMode" . -}}
+{{- $cubeServiceAccountSecret := include "kubecube.agentenvServiceSecret" . -}}
 {{- $pipelineCachePVC := .Values.agentenv.pipeline.cache.existingClaim -}}
 {{- if and (not $pipelineCachePVC) .Values.agentenv.pipeline.cache.enabled -}}
 {{- $pipelineCachePVC = "agentenv-build-cache" -}}
@@ -148,19 +149,38 @@ spec:
                   name: {{ $secretName }}
                   key: ENC_KEY
                   optional: true
-            {{- if eq $mode "explicit" }}
+            {{- if or (eq $mode "explicit") (eq $mode "managed") }}
             - name: CUBE_SERVICE_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ $secretName }}
+                  name: {{ default $secretName $cubeServiceAccountSecret }}
                   key: CUBE_SERVICE_ACCESS_KEY
+                  {{- if not $cubeServiceAccountSecret }}
                   optional: true
+                  {{- end }}
             - name: CUBE_SERVICE_SECRET_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ $secretName }}
+                  name: {{ default $secretName $cubeServiceAccountSecret }}
                   key: CUBE_SERVICE_SECRET_KEY
+                  {{- if not $cubeServiceAccountSecret }}
                   optional: true
+                  {{- end }}
+            {{- end }}
+            - name: AGENTENV_TOOL_SOURCE_ENABLED
+              value: {{ include "kubecube.agentenvToolSourceEnabled" . | default "false" | quote }}
+            {{- if eq (include "kubecube.agentenvToolSourceEnabled" .) "true" }}
+            - name: AGENTENV_MEMBER_TOOL_GATEWAY
+              value: {{ .Values.agentenv.toolSource.memberGatewayURL | quote }}
+            - name: AGENTENV_MEMBER_TOOL_GATEWAY_CIDRS
+              value: {{ join "," (.Values.agentenv.toolSource.memberGatewayEgressCIDRs | default list) | quote }}
+            - name: AGENTENV_TOOL_SOURCE_SERVICE
+              value: {{ printf "http://%s:8090" (default "agentenv-tools" .Values.agentenv.toolSource.nameOverride) | quote }}
+            - name: AGENTENV_TOOL_SOURCE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ printf "%s-secrets" (default "agentenv-tools" .Values.agentenv.toolSource.nameOverride) | quote }}
+                  key: AGENTENV_TOOL_SOURCE_TOKEN
             {{- end }}
           livenessProbe:
             httpGet:

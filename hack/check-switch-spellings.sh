@@ -77,7 +77,14 @@ render() { # switch spelling [flags...]
 
   # Document order follows the chart's file names, which every spelling shares,
   # so sorting by kind and name compares sets rather than text.
-  grep -E '^  (name|kind):' "$out.raw" | paste - - | sed -e 's/[[:space:]]+/ /g' | sort >"$out"
+  #
+  # AgentEnv's Helm-generated service access key becomes a random 32-hex Key
+  # name whenever `lookup` finds no existing Secret (as under `helm template`).
+  # That is a fresh credential per render, not a switch difference, so normalize
+  # it to an opaque placeholder before comparing object sets.
+  grep -E '^  (name|kind):' "$out.raw" | paste - - \
+    | sed -E -e 's/[[:space:]]+/ /g' -e 's/"([0-9a-f]{32})"/"<generated>"/g' \
+    | sort >"$out"
 }
 
 for switch in $SWITCHES; do

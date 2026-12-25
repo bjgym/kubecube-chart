@@ -1,0 +1,305 @@
+{{- if eq (include "kubecube.agentenvToolSourceEnabled" .) "true" }}
+{{- $namespace := include "kubecube.namespace" . -}}
+{{- $name := default "agentenv-tools" .Values.agentenv.toolSource.nameOverride -}}
+{{- if not (regexMatch "^[a-z][a-z0-9-]{0,44}[a-z0-9]$" $name) }}{{ fail "invalid tool source name" }}{{ end -}}
+{{- $bootstrap := .Values.agentenv.toolSource.bootstrap -}}
+{{- $oci := default dict $bootstrap.oci -}}
+{{- $offline := eq (default "online" $bootstrap.mode) "offline" -}}
+{{- if $bootstrap.source -}}
+{{- if not $bootstrap.platforms }}{{ fail "tool source requires explicit target platforms" }}{{ end -}}
+{{- range $bootstrap.platforms }}{{ if not (has . (list "linux/amd64" "linux/arm64")) }}{{ fail "invalid tool source platform" }}{{ end }}{{ end -}}
+{{- if eq $bootstrap.source "oci" -}}
+{{- if or $offline (not $oci.repository) (not (regexMatch "^sha256:[0-9a-f]{64}$" (default "" $oci.digest))) }}{{ fail "OCI bootstrap requires online mode, repository and pinned sha256 index digest" }}{{ end -}}
+{{- else if eq $bootstrap.source "file" -}}
+{{- if not (and $offline $bootstrap.importClaim $bootstrap.importFile) }}{{ fail "file bootstrap requires offline mode, importClaim and importFile" }}{{ end -}}
+{{- else }}{{ fail "unknown tool source bootstrap.source" }}{{ end -}}
+{{- end -}}
+{{- $existing := lookup "v1" "Secret" $namespace (printf "%s-secrets" $name) -}}
+{{- $token := "" -}}
+{{- if and $existing $existing.data (hasKey $existing.data "AGENTENV_TOOL_SOURCE_TOKEN") -}}
+{{- $token = index $existing.data "AGENTENV_TOOL_SOURCE_TOKEN" | b64dec -}}
+{{- else -}}
+{{- $token = randAlphaNum 48 -}}
+{{- end -}}
+{{- $claimName := default (printf "%s-data" $name) .Values.agentenv.toolSource.storage.existingClaim -}}
+{{- $importClaim := .Values.agentenv.toolSource.bootstrap.importClaim -}}
+{{- $credentialSecrets := list -}}
+{{- range .Values.agentenv.toolSource.upstreams }}
+{{- $secretName := (default "" .credentialsSecret) | trim -}}
+{{- if and $secretName (not (has $secretName $credentialSecrets)) -}}
+{{- $credentialSecrets = append $credentialSecrets $secretName -}}
+{{- end -}}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-source
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: {{ $name }}
+data:
+  source.json: {{ .Values.agentenv.toolSource | toJson | quote }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}-secrets
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: {{ $name }}
+type: Opaque
+stringData:
+  AGENTENV_TOOL_SOURCE_TOKEN: {{ $token | quote }}
+---
+{{- if not .Values.agentenv.toolSource.storage.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-data
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: {{ $name }}
+  annotations:
+    # Keep the cache across upgrades and while the feature is disabled.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with (default .Values.global.storageClass .Values.agentenv.toolSource.storage.storageClassName) }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ default "50Gi" .Values.agentenv.toolSource.storage.size | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: {{ $name }}
+spec:
+  replicas: 1
+  strategy:
+    # The cache PVC is ReadWriteOnce, so the old Pod must release it before the
+    # replacement starts after an upgrade.
+    type: Recreate
+  selector:
+    matchLabels:
+      kubecube.io/app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        kubecube.io/app: {{ $name }}
+        app: {{ $name }}
+      annotations:
+        checksum/tool-source: {{ .Values.agentenv.toolSource | toJson | sha256sum | quote }}
+    spec:
+      serviceAccountName: agentenv
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 65532
+      {{- with (default .Values.global.nodeSelector .Values.agentenv.nodeSelector) }}
+      nodeSelector:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agentenv.affinity }}
+      affinity:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (concat (default (list) .Values.agentenv.tolerations) (default (list) .Values.global.tolerations)) }}
+      tolerations:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: export-tool-source
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenv "override" .Values.agentenv.image "root" .) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/agentenv", "--export-tool-source"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+          {{- toYaml .Values.agentenv.resources | nindent 12 }}
+          volumeMounts:
+            - name: tool-source-bin
+              mountPath: /opt/tool-source
+      containers:
+        - name: agentenv-tools
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvRuntimeUbuntu "override" "" "root" .) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/opt/tool-source/agentenv", "--tool-source"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+          {{- toYaml .Values.agentenv.resources | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            - name: AGENTENV_TOOL_SOURCE_CONFIG
+              value: /config/source.json
+            - name: AGENTENV_TOOL_SOURCE_DIR
+              value: /data
+            - name: AGENTENV_TOOL_SOURCE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}-secrets
+                  key: AGENTENV_TOOL_SOURCE_TOKEN
+            - name: HOME
+              value: /tmp/tool-home
+            - name: PATH
+              value: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8090
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8090
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tool-source-bin
+              mountPath: /opt/tool-source
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: config
+              mountPath: /config
+              readOnly: true
+            {{- if and (not $offline) (eq (default "" $bootstrap.source) "oci") $oci.existingSecret }}
+            - name: oci-pull
+              mountPath: /etc/agentenv/oci
+              readOnly: true
+            {{- end }}
+            {{- if $importClaim }}
+            - name: import
+              mountPath: /import
+              readOnly: true
+            {{- end }}
+            {{- range $index, $secretName := $credentialSecrets }}
+            - name: credentials-{{ $index }}
+              mountPath: /credentials/{{ $secretName }}
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $claimName | quote }}
+        - name: tool-source-bin
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: {{ $name }}-source
+        {{- if and (not $offline) (eq (default "" $bootstrap.source) "oci") $oci.existingSecret }}
+        - name: oci-pull
+          secret:
+            secretName: {{ $oci.existingSecret | quote }}
+            defaultMode: 0440
+            items:
+              - key: .dockerconfigjson
+                path: config.json
+        {{- end }}
+        {{- if $importClaim }}
+        - name: import
+          persistentVolumeClaim:
+            claimName: {{ $importClaim | quote }}
+            readOnly: true
+        {{- end }}
+        {{- range $index, $secretName := $credentialSecrets }}
+        - name: credentials-{{ $index }}
+          secret:
+            secretName: {{ $secretName | quote }}
+            defaultMode: 0400
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentenv-mise
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: agentenv-mise
+spec:
+  type: ClusterIP
+  selector:
+    kubecube.io/app: agentenv
+  ports:
+    - name: mise
+      port: {{ .Values.agentenv.gatewayPort | default 8081 | int }}
+      targetPort: llm-proxy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  labels:
+    kubecube.io/app: {{ $name }}
+spec:
+  type: ClusterIP
+  selector:
+    kubecube.io/app: {{ $name }}
+  ports:
+    - name: http
+      port: 8090
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-ingress
+  namespace: {{ $namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      kubecube.io/app: {{ $name }}
+  policyTypes:
+    - Ingress
+    {{- if $offline }}
+    - Egress
+  egress: []
+    {{- end }}
+  ingress:
+    # Only the AgentEnv backend proxies tool-source requests from Runtime Pods.
+    - from:
+        - podSelector:
+            matchLabels:
+              kubecube.io/app: agentenv
+      ports:
+        - protocol: TCP
+          port: 8090
+{{- end }}

@@ -241,12 +241,17 @@ A half-set AK/SK pair is refused instead of silently falling back: one empty
 key is a configuration mistake, not a choice of mode.
 */}}
 {{- define "kubecube.agentenvCredentialMode" -}}
-{{- $ak := trim (default "" .Values.agentenv.cubeServiceAccount.accessKey) -}}
-{{- $sk := trim (default "" .Values.agentenv.cubeServiceAccount.secretKey) -}}
-{{- if and $ak $sk -}}
-explicit
-{{- else if or $ak $sk -}}
+{{- $account := .Values.agentenv.cubeServiceAccount | default dict -}}
+{{- $ak := trim (default "" $account.accessKey) -}}
+{{- $sk := trim (default "" $account.secretKey) -}}
+{{- if ne (empty $ak) (empty $sk) -}}
 {{- fail "agentenv.cubeServiceAccount.accessKey and secretKey must be set together or both left empty" -}}
+{{- else if trim (default "" $account.existingSecret) -}}
+explicit
+{{- else if $ak -}}
+explicit
+{{- else if eq (include "kubecube.valueEnabled" $account.create) "true" -}}
+managed
 {{- else if eq (include "kubecube.valueEnabled" .Values.agentenv.local.enabled) "true" -}}
 local
 {{- else -}}
@@ -273,5 +278,15 @@ none
 {{- if or (not $tenant) (not $project) -}}
 {{- fail "agentenv.local.workspace.tenant and project must be set together or both left empty" -}}
 {{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Whether the embedded agentenv tool source should be rendered. The component
+needs both platform switches, and the feature has its own disable switch.
+*/}}
+{{- define "kubecube.agentenvToolSourceEnabled" -}}
+{{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.toolSource.enabled) "true") -}}
+true
 {{- end -}}
 {{- end -}}
