@@ -14,7 +14,7 @@ global:
     netmgmt: netmgmt:v0.1.1
     mcp: mcp:v0.1.0
     agentenv: agentenv:v0.1.10
-    envd: agentenv-envd:v0.1.3
+    envd: agentenv-envd:v0.1.4
     agentenvBrowser: agentenv-browser:v0.1.0
     agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.4
     agentenvPostgres: postgres:16-alpine
@@ -77,6 +77,12 @@ agentenv:
     - python@3.13
     - go@1.25
     - go@1.26
+    - npm@10.9.9
+    - pnpm@11.29.1
+    - yarn@4.18.1
+    - kotlin@2.1.21
+    - scala@3.3.9
+    - ant@1.10.15
 kubecube:
   env:
     wardenRegisterModeEnable: 'false'
