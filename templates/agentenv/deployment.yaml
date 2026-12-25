@@ -159,12 +159,14 @@ spec:
             {{- if eq (include "kubecube.agentenvToolSourceEnabled" .) "true" }}
             - name: AGENTENV_MEMBER_TOOL_GATEWAY
               value: {{ .Values.agentenv.toolSource.memberGatewayURL | quote }}
+            - name: AGENTENV_MEMBER_TOOL_GATEWAY_CIDRS
+              value: {{ join "," (.Values.agentenv.toolSource.memberGatewayEgressCIDRs | default list) | quote }}
             - name: AGENTENV_TOOL_SOURCE_SERVICE
-              value: "http://agentenv-tools:8090"
+              value: {{ printf "http://%s:8090" (default "agentenv-tools" .Values.agentenv.toolSource.nameOverride) | quote }}
             - name: AGENTENV_TOOL_SOURCE_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: agentenv-tools-secrets
+                  name: {{ printf "%s-secrets" (default "agentenv-tools" .Values.agentenv.toolSource.nameOverride) | quote }}
                   key: AGENTENV_TOOL_SOURCE_TOKEN
             {{- end }}
           livenessProbe:

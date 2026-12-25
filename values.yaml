@@ -130,7 +130,7 @@ global:
 
   # Bare names use the hub (docker-hub.gitee.work/gitee-test).
   images:
-    frontend: frontend:v1.3.9-multi
+    frontend: frontend:v1.3.11-multi
     kubecube: cube:v1.8.3
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
@@ -140,10 +140,10 @@ global:
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.1
     mcp: mcp:v0.1.0
-    agentenv: agentenv:v0.1.4
+    agentenv: agentenv:v0.1.6
     envd: agentenv-envd:v0.1.3
     agentenvBrowser: agentenv-browser:v0.1.0
-    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.3
+    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.4
     agentenvPostgres: postgres:16-alpine
     agentenvCoreDNS: coredns:v1.11.1
     agentenvGit: git:2.45.2
@@ -608,11 +608,26 @@ agentenv:
   # component is enabled and this switch is on.
   toolSource:
     enabled: true
+    nameOverride: ""
+    egress:
+      allowPublic: true
+      policy: curated-v1
+    retry:
+      maxAttempts: 3
+      initialDelaySeconds: 30
+    memberGatewayEgressCIDRs: []
     storage:
       existingClaim: ""
       storageClassName: ""
       size: 50Gi
     bootstrap:
+      # Empty keeps the legacy presets until a release index is pinned.
+      source: ""
+      platforms: []
+      oci:
+        repository: ""
+        digest: ""
+        existingSecret: ""
       mode: online
       catalog: default-v1
       importClaim: ""
