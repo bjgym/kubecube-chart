@@ -13,7 +13,7 @@ global:
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.1
     mcp: mcp:v0.1.0
-    agentenv: agentenv:v0.1.8
+    agentenv: agentenv:v0.1.10
     envd: agentenv-envd:v0.1.3
     agentenvBrowser: agentenv-browser:v0.1.0
     agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.4
