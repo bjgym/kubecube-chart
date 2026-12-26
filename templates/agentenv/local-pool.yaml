@@ -1,0 +1,232 @@
+{{- /*
+The dedicated-namespace pool is part of the local orchestration identity, not of
+AgentEnv as a whole: it exists so a local dedicated_ns or AI working environment
+has somewhere to land, and it is provisioned with a RoleBinding for the
+agentenv-orchestrator ServiceAccount that only local mode renders. Explicit AK/SK
+and local.enabled=false therefore provision no pool at all.
+
+Two different things are retained, and they are retained for different reasons:
+
+  * The Namespace, its ResourceQuota, LimitRange and isolation NetworkPolicy are
+    kept with helm.sh/resource-policy: keep. They are guards and data, not grants:
+    an environment placed in the namespace must find it, its ceiling and its
+    policy still there after a mode switch, a component disable or an uninstall,
+    and a namespace that outlives the release must not lose the limits that
+    contain it.
+
+  * The Role and RoleBinding are deliberately NOT kept. Disabling the component,
+    switching to explicit AK/SK or uninstalling revokes them, because a retained
+    namespace with a live binding is a standing credential nobody asked for. A
+    kept namespace without a binding is inert.
+
+Disabling the local identity therefore leaves the namespaces (and the data in
+them) in place while removing the orchestrator's ability to act in them; the next
+enable renders the Role and RoleBinding again. This is also why the rendered
+objects are keyed to local mode: outside it there is no ServiceAccount subject
+that would make sense, so no Role is rendered and an existing one is deleted by
+Helm.
+*/}}
+{{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
+{{- if eq (include "kubecube.agentenvCredentialMode" .) "local" }}
+{{- $poolCSV := include "kubecube.agentenvLocalNamespacePool" . }}
+{{- $pool := splitList "," $poolCSV }}
+{{- $releaseNS := include "kubecube.namespace" . }}
+{{- $saName := include "kubecube.agentenvLocalServiceAccountName" . }}
+{{- $llmPort := .Values.agentenv.llmProxyPort | default 8081 | int }}
+{{- $netpol := eq (include "kubecube.valueEnabled" .Values.agentenv.local.pool.networkPolicy.enabled) "true" }}
+{{- /* Inside `range` the dot is the namespace name string, so every root-context
+       lookup, .Release, .Values and include must go through $root. */}}
+{{- $root := $ }}
+{{- range $name := $pool }}
+{{- $existing := lookup "v1" "Namespace" "" $name }}
+{{- $existingLabels := dict }}
+{{- $existingAnnotations := dict }}
+{{- if and $existing $existing.metadata }}
+{{- if $existing.metadata.labels }}
+{{- $existingLabels = $existing.metadata.labels }}
+{{- end }}
+{{- if $existing.metadata.annotations }}
+{{- $existingAnnotations = $existing.metadata.annotations }}
+{{- end }}
+{{- end }}
+{{- $poolMarked := eq (index $existingAnnotations "kubecube.io/agentenv-workspace-pool" | default "") "true" }}
+{{- $ownedByRelease := and (eq (index $existingAnnotations "meta.helm.sh/release-name" | default "") $root.Release.Name) (eq (index $existingAnnotations "meta.helm.sh/release-namespace" | default "") $root.Release.Namespace) }}
+{{- $ours := and $existing (or $poolMarked $ownedByRelease) }}
+{{- /* A pool namespace is platform-owned and exclusive to one environment at a time. It is
+       never adopted from an unrelated namespace: enabling local mode onto an existing
+       namespace that carries neither the pool marker nor this release's Helm ownership is
+       a configuration mistake, not something to take over silently. */}}
+{{- if and $existing (not $ours) }}
+{{- fail (printf "namespace %q already exists without the AgentEnv pool marker; refusing to adopt an unrelated namespace" $name) }}
+{{- end }}
+
+{{- $annotations := dict }}
+{{- range $key, $value := $existingAnnotations }}
+{{- if not (hasPrefix "meta.helm.sh/" $key) }}
+{{- $_ := set $annotations $key $value }}
+{{- end }}
+{{- end }}
+{{- $_ := set $annotations "helm.sh/resource-policy" "keep" }}
+{{- $_ := set $annotations "kubecube.io/agentenv-workspace-pool" "true" }}
+{{- $labels := dict }}
+{{- if $existingLabels }}
+{{- $labels = deepCopy $existingLabels }}
+{{- end }}
+{{- $_ := set $labels "kubecube.io/app" "agentenv" }}
+{{- /* Platform-owned hidden namespace: the same convention render.DedicatedNamespaceLabels
+       uses for an environment's own dedicated namespace. A namespace whose owner is
+       "agentenv" (rather than "project-<name>" or "tenant-<name>") is not a KubeCube space,
+       so no tenant/project membership grants a user access to it and the console's space
+       selector never offers it. Placement authorization stays with the source workspace
+       (agentenv-workloads) or the AI group UID, never with the namespace name. */}}
+{{- $_ := set $labels "kubecube.io/namespace-owner" "agentenv" }}
+{{- $_ := set $labels "kubecube.io/namespace-level" "agentenv" }}
+{{- $_ := set $labels "kubecube.io/agentenv-workspace-pool" "true" }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $name }}
+  annotations:
+    {{- toYaml $annotations | nindent 4 }}
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $saName }}
+  namespace: {{ $name }}
+  # Deliberately NOT annotated helm.sh/resource-policy: keep. The Namespace below is
+  # retained, but a retained namespace must not retain a live grant: switching to
+  # explicit AK/SK, agentenv.local.enabled=false or a component disable has to revoke
+  # this Role, and an uninstall has to revoke it too. A kept namespace without a
+  # binding is inert; a kept namespace with one is a standing credential nobody
+  # asked for.
+  labels:
+    kubecube.io/app: agentenv
+    kubecube.io/component: agentenv-orchestrator
+rules:
+  # The same whitelisted environment resources as the source workspace, plus the
+  # separate cleanup whitelist (list/delete) described in
+  # kubecube.agentenvLocalPoolRoleRules. No wildcard, no namespace or cluster RBAC.
+  {{- include "kubecube.agentenvLocalPoolRoleRules" $root | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $saName }}
+  namespace: {{ $name }}
+  # Revoked with the Role: see the comment on the Role above. Keeping the namespace
+  # is what protects an environment's data; keeping this binding would protect a
+  # permission instead.
+  labels:
+    kubecube.io/app: agentenv
+    kubecube.io/component: agentenv-orchestrator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $saName }}
+subjects:
+  # Only the agentenv orchestrator identity, only in its own release namespace. The
+  # binding grants nothing outside this one pool namespace.
+  - kind: ServiceAccount
+    name: {{ $saName }}
+    namespace: {{ $releaseNS }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: agentenv-quota
+  namespace: {{ $name }}
+  annotations:
+    # Retained with the namespace: these are guards, not grants. A namespace kept
+    # through a disable keeps its ceiling and its isolation, so nothing that lands
+    # there later can escape them.
+    helm.sh/resource-policy: keep
+  labels:
+    kubecube.io/app: agentenv
+spec:
+  hard:
+    {{- toYaml $root.Values.agentenv.local.pool.quota | nindent 6 }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: agentenv-limits
+  namespace: {{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    kubecube.io/app: agentenv
+spec:
+  limits:
+    - type: Container
+      {{- toYaml $root.Values.agentenv.local.pool.limitRange | nindent 6 }}
+{{- if $netpol }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentenv-isolated-default
+  namespace: {{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    kubecube.io/app: agentenv
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  # Default-deny baseline for the exclusive environment namespace. The per-environment
+  # NetworkPolicy agentenv renders (envd 18080, noVNC 6080, same-env Pods, DNS and the
+  # LLM-proxy port) narrows this further for each environment. These baseline rules keep
+  # envd seeding and the AI environment reachable even before that policy exists, and do
+  # not cut off the platform agentenv namespace:
+  #   ingress: same-namespace Pods, plus the platform agentenv Pods (pod proxy to 18080 /
+  #            6080) and the release namespace.
+  #   egress:  same-namespace Pods (its own middleware), kube-dns, the platform agentenv
+  #            LLM proxy port, and the release namespace for the same proxy.
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $releaseNS | quote }}
+          podSelector:
+            matchLabels:
+              kubecube.io/app: agentenv
+      ports:
+        - protocol: TCP
+          port: 18080
+        - protocol: TCP
+          port: 6080
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $releaseNS | quote }}
+          podSelector:
+            matchLabels:
+              kubecube.io/app: agentenv
+      ports:
+        - protocol: TCP
+          port: {{ $llmPort }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,6 +1,16 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.48 adds the local dedicated-namespace pool for `dedicated_ns` and AI
+  working environments: `agentenv.local.namespacePool` defaults to
+  `agentenv-isolated-0` and `agentenv-isolated-1`; each pool namespace gets its
+  own namespaced Role/RoleBinding, ResourceQuota, LimitRange and optional
+  isolation NetworkPolicy; the backend receives
+  `AGENTENV_LOCAL_NAMESPACE_POOL` and a configured
+  `AGENTENV_POOL_PROXY_SOURCE_CIDRS`. The pool is provisioned only in local mode,
+  and the pool namespaces are retained while the Role/RoleBinding are revoked
+  when local mode is disabled. This carries the rev19 pool work onto the
+  current mainline identity, MCP and embedded tool-source chart.
 - Chart 1.1.41 selects frontend v1.3.9-multi for the separate LLM configuration page.
   For offline upgrades, mirror `docker-hub.gitee.work/gitee-test/frontend:v1.3.9-multi`
   before running `helm upgrade`. Verify that 智能体环境 includes LLM配置.

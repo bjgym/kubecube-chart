@@ -408,12 +408,36 @@ local mode stays off:
 the backend runs as the dedicated `agentenv-orchestrator` ServiceAccount, whose
 Projected and rotated token is mounted only in the backend Pod at the standard
 `/var/run/secrets/kubernetes.io/serviceaccount` path, and whose minimal Role is
-bound in the dedicated `agentenv-workloads` namespace. It supports only
-`space_shared` environments in the local pivot cluster; requests must pass
-KubeCube's existing authentication and target-space authorization, and another
-business namespace is never silently redirected to this shared workspace.
-`AGENTENV_LOCAL_NAMESPACE` and `AGENTENV_LOCAL_CLUSTER` select that workspace.
-Set both `agentenv.local.workspace.tenant` and
+bound in the dedicated `agentenv-workloads` namespace. In local mode
+`space_shared` environments use the source `agentenv-workloads` namespace;
+`dedicated_ns` and AI working environments use an exclusive namespace from
+`agentenv.local.namespacePool` (default `agentenv-isolated-0` and
+`agentenv-isolated-1`), passed to the backend as the comma-separated
+`AGENTENV_LOCAL_NAMESPACE_POOL`. The pool namespaces are platform-owned and
+hidden from the console space selector; users never choose a pool namespace.
+Requests must pass KubeCube's existing authentication and target-space
+authorization (or, for an AI environment, the real group UID and caller
+authorization), and another business namespace is never silently redirected.
+`AGENTENV_LOCAL_NAMESPACE` and `AGENTENV_LOCAL_CLUSTER` select the source
+workspace; `AGENTENV_LOCAL_NAMESPACE_POOL` selects the dedicated pool. Helm
+pre-provisions each pool namespace with its own namespaced Role/RoleBinding,
+ResourceQuota (defaults cover a 2 CPU / 4 Gi environment including init
+containers), LimitRange and default-deny NetworkPolicy baseline. The baseline
+keeps envd seed (18080, reached through the kube-apiserver Pod proxy), noVNC
+(6080) and DNS reachable; because Kubernetes network-policy rules union rather
+than narrow, each baseline rule is permanent and the per-environment policy can
+only add to it, so the MCP/LLM proxy port is admitted only to the release
+namespace's `kubecube.io/app: agentenv` Pods — never to that namespace as a whole
+and never to an `ipBlock`. The pool Role has a separate cleanup whitelist
+(listing the whitelisted environment resources) so the reuse proof can show a
+namespace is empty; cleanup must ignore Kubernetes-managed defaults such as
+`kube-root-ca.crt` and the default ServiceAccount. The shared workspace Role is
+not expanded. Pool namespaces and their guards use
+`helm.sh/resource-policy: keep` and the same safe adoption check as the source
+workspace, so the namespace, quota, limits and isolation policy survive
+disable/switch/uninstall and an unrelated existing namespace is never taken
+over. Set both
+`agentenv.local.workspace.tenant` and
 `agentenv.local.workspace.project` to label `agentenv-workloads` as that
 project's real KubeCube space (`kubecube.io/namespace-owner: project-<project>`,
 `kubecube.io/namespace-tenant`, `kubecube.io/namespace-level: space`), so real
@@ -423,19 +447,58 @@ administrators, which can be onboarded into a project later and keeps that
 ownership on upgrades. `agentenv.local.enabled: false` turns the local identity
 off while leaving explicit AK/SK mode available.
 
-The dedicated `agentenv-workloads` Namespace is marked
+`agentenv.local.pool.proxySourceCIDRs` names the control-plane addresses the
+kube-apiserver's Pod Proxy connects from, and reaches the backend as the
+comma-separated `AGENTENV_POOL_PROXY_SOURCE_CIDRS`. It exists because the
+apiserver runs with `hostNetwork`: a pooled environment's NetworkPolicy can
+admit envd (18080) and noVNC (6080) to it only as an address range, since no
+namespace or pod selector can name it. Leave the list empty during an install
+and the installer detects the source the control-plane kernel actually uses;
+the chart itself never guesses. An offline `helm template` therefore renders no
+source variable, so a pooled environment receives no Pod Proxy ingress at all
+and its envd port stays closed instead of open to every source: an unreachable
+seed is a visible failure, a port-only rule is a silent hole. Nothing here hardcodes a cluster network — the addresses come from the
+cluster being installed or from the operator. A deployment without the pool
+(AgentEnv off, explicit AK/SK, or `agentenv.local.enabled: false`) never renders
+the variable.
+
+The pool is provisioned only in local mode; it exists to give a local
+`dedicated_ns` or AI working environment a place to land, and it is bound to the
+`agentenv-orchestrator` ServiceAccount that only local mode renders. Explicit
+AK/SK and `agentenv.local.enabled: false` therefore render no pool objects at
+all. The namespace and its guards carry `helm.sh/resource-policy: keep`, so a
+namespace in use is never removed by a mode switch or an uninstall; the pool
+`Role` and `RoleBinding` are deliberately **not** kept, so disabling the
+component, switching to AK/SK or uninstalling revokes them. A kept namespace
+without a binding is inert; the next enable renders the Role and RoleBinding
+again. A configured name is
+exclusive: two environments never share a namespace, a name may not repeat the
+source workspace, and the list is validated (empty, duplicate, invalid
+DNS-subdomain, source workspace) before anything is applied.
+`hack/verify-agentenv-local.sh` renders the default, a customized and a
+single-name pool plus the disabled-network-policy switch, and refuses the
+malformed lists, so a pool that would not provision what the backend needs fails
+in the chart's own check rather than at the first environment create.
+
+The source `agentenv-workloads` Namespace and every pool Namespace are marked
 `helm.sh/resource-policy: keep` and retained when AgentEnv is disabled, when the
-mode switches between local and explicit AK/SK, and on Helm uninstall. It also
-carries `kubecube.io/agentenv-workspace: "true"`; a later enable refuses to
-adopt an existing namespace with that name unless it carries the marker or this
-release's Helm ownership, so an unrelated existing space is never taken over.
-The local Role exposes only the calls the local ServiceAccount client makes
-(GET/PATCH/DELETE on workspace resources, Pod get/list, and `pods/proxy`
-get/create/update for envd seed/env sync) plus `create` on the resources the
-client creates through server-side-apply PATCH; Kubernetes authorizes such a
-PATCH as both `create` and `patch`, so removing `create` breaks the first
-environment anchor with 403. It has no wildcard, no Namespace creation, no
-cluster-scoped RBAC and no platform-administrator grant.
+mode switches between local and explicit AK/SK, and on Helm uninstall. The
+source carries `kubecube.io/agentenv-workspace: "true"`; each pool namespace
+also carries `kubecube.io/agentenv-workspace-pool: "true"`. A later enable
+refuses to adopt an existing namespace with the same name unless it carries the
+matching marker or this release's Helm ownership, so an unrelated existing
+space is never taken over. The shared local Role exposes only the calls the
+local ServiceAccount client makes (GET/PATCH/DELETE on workspace resources, Pod
+get/list, and `pods/proxy` get/create/update for envd seed/env sync) plus
+`create` on the resources the client creates through server-side-apply PATCH;
+Kubernetes authorizes such a PATCH as both `create` and `patch`, so removing
+`create` breaks the first environment anchor with 403. The pool Role adds only
+the separate cleanup whitelist described above, and does **not** grant Pod
+delete: the local client's pool branch would admit one, but its cleanup path
+deletes only objects matching the environment name prefix, while a pooled
+environment keeps canonical object names (`runtime`, `agentenv-env`, ...), so no
+Pod delete is ever issued. Pods stay `get`/`list`. Neither Role has a wildcard,
+Namespace creation, cluster-scoped RBAC or a platform-administrator grant.
 
 `kubecube.env.agentenvGroupMCPURL` is the legacy public group-scoped environment
 MCP URL, injected as `AGENTENV_GROUP_MCP_URL` as a fallback for older cube
