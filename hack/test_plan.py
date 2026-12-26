@@ -19,6 +19,18 @@ class PlanTest(unittest.TestCase):
                      plan.ROOT / f"values/envs/{env}.yaml", overlay]
             return "\n".join(plan.plan(files, "test", "kubecube", upgrade))
 
+    def test_arm64_network_overlay_survives_global_tag_updates(self):
+        path = plan.ROOT / "values/envs/parallels-arm64-network.yaml"
+        values = yaml.safe_load(path.read_text(encoding="utf-8"))
+        names = ("frontend", "netmgmt")
+        values["global"]["images"] = {name: f"{name}:old" for name in names}
+        rendered = self.preview("pivot-full", values, upgrade=True)
+        for name in names:
+            ref = values[name]["image"]
+            self.assertRegex(ref, rf"/{name}:[^@]+-arm64@sha256:[a-f0-9]{{64}}$")
+            self.assertIn(ref, rendered)
+            self.assertNotIn(f"/{name}:old", rendered)
+
     def test_roles(self):
         with self.assertRaisesRegex(ValueError, "global.nodeIP"):
             plan.plan([], "default", "kubecube")

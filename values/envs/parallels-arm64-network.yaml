@@ -1,0 +1,9 @@
+# Apply last for the ARM64 test pivot. Each tag names a tested build.
+# The digest pins the exact image when the registry tag changes.
+global:
+  componentsEnable:
+    netmgmt: "true"
+frontend:
+  image: "docker-hub.gitee.work/gitee-test/frontend:v1.9.2-netpol.20261226-72056bd-arm64@sha256:e8e6a1fd7f715c17139e905114c732e65028ef4e7bfad46ed6efd61fe978f4a8"
+netmgmt:
+  image: "docker-hub.gitee.work/gitee-test/netmgmt:v1.9.2-netpol.20261226-538f600-arm64@sha256:c91bb2b4bdee82559c98c1c389d2407d9d41183827f328f93995634f69ce80e0"

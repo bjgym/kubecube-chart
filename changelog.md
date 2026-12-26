@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.52 adds a Parallels ARM64 environment overlay for the tested
+  frontend and network management images. Keep it last in the values list
+  when upgrading that test pivot. See the README for verification steps.
 - Chart 1.1.51 uses transient hook identities for certificate staging and
   validating webhook registration. The member can bootstrap without any
   mounted operator kubeconfig. Certificate generation no longer traces keys.

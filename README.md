@@ -55,6 +55,32 @@ helm upgrade --install kubecube ./kubecube-chart \
 
 For a member cluster, pair `profiles/member.yaml` with `envs/member-cluster.yaml` and its own private credentials overlay.
 
+### Network policy images on the Parallels ARM64 test pivot
+
+Keep [the image overlay](values/envs/parallels-arm64-network.yaml) last in the
+values list for this pivot. It enables network management and pins both
+components by registry digest. The default image list still serves other
+environments. For an offline rebuild of this pivot, prefetch both references
+from the overlay in addition to the base bundle.
+
+For an image-only upgrade, set `CHART` to the chart used by the current release.
+Confirm the cluster context and review the rendered changes before applying.
+With the same templates and no changes to CRDs or admission webhooks, the
+following command skips the cluster-wide registration hooks.
+
+```sh
+helm upgrade kubecube "${CHART}" -n kubecube-system --reuse-values \
+  -f values/envs/parallels-arm64-network.yaml --no-hooks --atomic --wait --timeout 10m
+kubectl -n kubecube-system get deployment frontend netmgmt \
+  -o 'custom-columns=NAME:.metadata.name,IMAGE:.spec.template.spec.containers[0].image,READY:.status.readyReplicas'
+```
+
+Check that both image digests match the overlay and that each Deployment has
+its desired replicas ready. For chart migrations, follow the migration's
+hook and values instructions and apply the image overlay last. A values reset
+or a subsequent explicit component image override can replace these pins.
+Update the pair together after testing a newer release.
+
 ### Preview the actual installation
 
 From the chart directory run these read-only commands with Helm 3, Python 3
