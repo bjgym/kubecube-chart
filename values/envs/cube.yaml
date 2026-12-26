@@ -4,7 +4,7 @@
 global:
   images:
     frontend: frontend:v1.3.12-multi
-    kubecube: cube:v1.8.3
+    kubecube: cube:x52-amd64-8b8d8e38
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
@@ -12,7 +12,7 @@ global:
     webconsole: webconsole:v1.3.0
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.1
-    mcp: mcp:v0.1.0
+    mcp: mcp:x52-amd64-8b8d8e38
     agentenv: agentenv:v0.1.10
     envd: agentenv-envd:v0.1.4
     agentenvBrowser: agentenv-browser:v0.1.0
