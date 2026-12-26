@@ -151,6 +151,22 @@ def render_tool_source(chart, *options):
     ], text=True, stderr=subprocess.PIPE)
 
 
+class NetworkProfileTest(unittest.TestCase):
+    def test_cube_overlay_selects_calico(self):
+        for chart in (preflight.CHART, preflight.VALUES.parent):
+            with self.subTest(chart=chart):
+                manifest = render(chart, "--show-only", "templates/netmgmt/deployment.yaml", managed=False)
+                profiles = [
+                    env["value"]
+                    for doc in yaml.safe_load_all(manifest)
+                    if doc and doc["kind"] == "Deployment" and doc["metadata"]["name"] == "netmgmt"
+                    for container in doc["spec"]["template"]["spec"]["containers"]
+                    for env in container.get("env", [])
+                    if env["name"] == "NETMGMT_POLICY_PROFILE"
+                ]
+                self.assertEqual(profiles, ["calico"])
+
+
 class AgentEnvTest(unittest.TestCase):
     def test_external_secret(self):
         for chart in (preflight.CHART, preflight.VALUES.parent):

@@ -39,6 +39,10 @@ global:
       logseer: enabled
       monitoring: enabled
       thanos: enabled
+# The existing Cube pivot runs calico-node. Override the chart's Cilium default
+# and any previous policy profile carried forward by Helm.
+netmgmt:
+  policyProfile: calico
 agentenv:
   cubeServiceAccount:
     create: true
