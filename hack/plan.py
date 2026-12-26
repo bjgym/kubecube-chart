@@ -80,13 +80,37 @@ def members(inventory, target):
         yield f"Member {name} {status} (installed {installed or 'unknown'}, target {target})"
 
 
-def uninstall_commands(releases, context):
+def uninstall_commands(releases, context, webhooks=None):
+    """Preview only. A stale Warden validator can block Hotplug deletion."""
     import shlex
 
-    for release in releases:
-        if re.match(r"^kubecube-\d", release["chart"]):
-            yield shlex.join(["helm", "uninstall", release["name"], "--namespace",
-                              release["namespace"], "--kube-context", context])
+    matches = [release for release in releases if re.match(r"^kubecube-\d", release["chart"])]
+    targets = {"warden-validating-webhook-configuration": "warden",
+               "kubecube-validating-webhook-configuration": "kubecube"}
+    if webhooks is not None and not isinstance(webhooks.get("items"), list):
+        raise ValueError("Expected a ValidatingWebhookConfiguration list from the reviewed context.")
+    for release in matches:
+        namespace = release["namespace"]
+        if webhooks is not None:
+            if sum(item["namespace"] == namespace for item in matches) != 1:
+                raise ValueError("Multiple KubeCube releases share a namespace. Verify webhook ownership manually.")
+            for hook in webhooks["items"]:
+                name = hook["metadata"]["name"]
+                if name not in targets:
+                    continue
+                validators = hook.get("webhooks", [])
+                if not validators:
+                    raise ValueError("Empty webhook configuration. Verify ownership before uninstall.")
+                for validator in validators:
+                    client = validator["clientConfig"]
+                    service = client.get("service") or {}
+                    if ("url" in client or service.get("name") != targets[name]
+                            or service.get("namespace") != namespace):
+                        raise ValueError("Webhook target mismatch. Review the selected release and namespace.")
+                yield shlex.join(["kubectl", "--context", context, "delete",
+                                  "validatingwebhookconfiguration", name])
+        yield shlex.join(["helm", "uninstall", release["name"], "--namespace", namespace,
+                          "--kube-context", context])
 
 
 def main():
@@ -98,12 +122,16 @@ def main():
     parser.add_argument("--previous-crds", type=Path)
     parser.add_argument("--members", type=Path, help="JSON map of member names to installed chart versions")
     parser.add_argument("--releases", type=Path, help="helm list -A -o json output for uninstall discovery")
+    parser.add_argument("--webhooks", type=Path, help="ValidatingWebhookConfiguration inventory for uninstall")
     parser.add_argument("--context", help="reviewed context for the release inventory")
     args = parser.parse_args()
     if args.releases:
         if not args.context:
             parser.error("Specify --context for the reviewed release inventory.")
-        commands = list(uninstall_commands(json.loads(args.releases.read_text()), args.context))
+        hooks = json.loads(args.webhooks.read_text()) if args.webhooks else None
+        commands = list(uninstall_commands(json.loads(args.releases.read_text()), args.context, hooks))
+        if hooks is None:
+            print("Webhook ownership unknown. Collect --webhooks before removing the backend.")
         if not commands:
             parser.error("No KubeCube release found. Check the selected context and permissions.")
         print("Preview only. Verify the release, associated webhooks and backups before uninstall.")

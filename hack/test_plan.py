@@ -76,6 +76,24 @@ class PlanTest(unittest.TestCase):
                 {"chart": "kubecube-1.1.42", "name": name, "namespace": "custom"}], "my-context"))
             self.assertEqual(commands, [f"helm uninstall {name} --namespace custom --kube-context my-context"])
 
+    def test_uninstall_checks_every_webhook_before_backend_removal(self):
+        name = "warden-validating-webhook-configuration"
+        target = {"service": {"name": "warden", "namespace": "custom"}}
+        hooks = {"items": [{"metadata": {"name": name}, "webhooks": [{"clientConfig": target}]}]}
+        for release in ("warden", "kubecube"):
+            releases = [{"name": release, "chart": "kubecube-1.1.42", "namespace": "custom"}]
+            self.assertEqual(list(plan.uninstall_commands(releases, "edge", hooks)), [
+                f"kubectl --context edge delete validatingwebhookconfiguration {name}",
+                f"helm uninstall {release} --namespace custom --kube-context edge"])
+        with self.assertRaisesRegex(ValueError, "Multiple"):
+            list(plan.uninstall_commands(releases * 2, "edge", hooks))
+        for bad in ({"url": "https://example.invalid"},
+                    {"service": {"name": "warden", "namespace": "elsewhere"}},
+                    {"service": {"name": "another", "namespace": "custom"}}):
+            hooks["items"][0]["webhooks"] = [{"clientConfig": target}, {"clientConfig": bad}]
+            with self.assertRaisesRegex(ValueError, "mismatch"):
+                list(plan.uninstall_commands(releases, "edge", hooks))
+
     @patch.dict("os.environ", {"EXPECTED_CUBE_CONTEXT": "cube", "KUBECONFIG": "fixture"})
     @patch("cube.preflight.subprocess.check_output", return_value="cube")
     def test_guard(self, context):

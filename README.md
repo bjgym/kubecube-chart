@@ -372,14 +372,18 @@ namespace from the selected context. Stop on permission errors or ambiguity.
 ```console
 kubectl config current-context
 helm list -A -o json > releases.json
-python3 hack/plan.py --releases releases.json --context <reviewed-context>
+kubectl get validatingwebhookconfigurations -o json > webhooks.json
+python3 hack/plan.py --releases releases.json --webhooks webhooks.json --context <reviewed-context>
 ```
 
-This prints commands for matching chart releases and executes none. Back up
-the affected resources first. Identify the release's admission webhooks
-with `kubectl get validatingwebhookconfigurations -o yaml` and remove only
-its hooks before the backend disappears. Run the reviewed uninstall command
-and verify with `helm list -A` in the same context before cleanup.
+The preview prints commands without executing them. Back up the release and
+its resources first. Review every listed webhook target against the live
+Service and namespace in the selected context. Remove only the matching
+validators **before** uninstalling the backend. Otherwise the Hotplug
+validator can reject deletes after the Warden Service disappears. If a
+release is stuck uninstalling, include it in the inventory with
+`helm list -A -a -o json`, verify its hooks again and retry the uninstall.
+Check `helm list -A -a` and a namespace write in the same context afterwards.
 
 ### After helm uninstall
 
