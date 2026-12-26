@@ -243,35 +243,55 @@ A member cluster that enables `componentsEnable.cloudshell` runs its own cloud s
 
 ## Upgrading from a release that installed HNC
 
-This chart no longer installs HNC. Helm deletes only what it still renders, so an
-upgrade leaves the HNC an earlier release installed **running** — its manager, its
-webhooks and its CRDs — and they keep intercepting writes to every namespace the
-platform owns. Check the current context, affected tenants and namespace
-owners first. Stop if another workload depends on HNC. Back up the cluster
-and its HNC objects to protected storage. Review and retain a rollback plan.
-Detach both admission hooks while their service still exists, then remove
-the manager and obsolete definitions during a maintenance window.
+An older installation can leave the HNC controller, webhooks and CRDs in
+the cluster. Before upgrading, check the current context, HNC release,
+affected tenants and namespace owners. Stop if another workload depends
+on HNC, if these object names or bindings belong to another installation,
+or if the manager is unhealthy. This example covers the former KubeCube
+HNC v1.0.0 subchart. Plan a maintenance window, take a cluster backup,
+and confirm a rollback procedure with the owners. In a new protected
+backup directory, run each command separately and stop on the first error.
 
 ```console
 kubectl config current-context
+kubectl -n hnc-system rollout status deployment/hnc-controller-manager --timeout=90s
+kubectl -n hnc-system get endpoints hnc-webhook-service
+umask 077
 kubectl get hierarchyconfigurations.hnc.x-k8s.io,hncconfigurations.hnc.x-k8s.io,subnamespaceanchors.hnc.x-k8s.io -A -o yaml > hnc-objects.yaml
 kubectl get mutatingwebhookconfiguration hnc-mutating-webhook-configuration -o yaml > hnc-mutating.yaml
 kubectl get validatingwebhookconfiguration hnc-validating-webhook-configuration -o yaml > hnc-validating.yaml
-kubectl delete mutatingwebhookconfiguration hnc-mutating-webhook-configuration
-kubectl delete validatingwebhookconfiguration hnc-validating-webhook-configuration
-kubectl delete ns hnc-system
-kubectl delete crd hierarchyconfigurations.hnc.x-k8s.io hncconfigurations.hnc.x-k8s.io subnamespaceanchors.hnc.x-k8s.io
-kubectl delete clusterrole hnc-admin-role hnc-manager-role hnc-proxy-role
-kubectl label namespace <managed-test-namespace> kubecube.io/hnc-test=ok --dry-run=server
+kubectl get clusterrolebinding hnc-manager-rolebinding hnc-proxy-rolebinding -o yaml > hnc-bindings.yaml
+kubectl get clusterrole hnc-admin-role hnc-manager-role hnc-proxy-role -o yaml > hnc-roles.yaml
 ```
 
-Stop on the first failure. Verify namespace writes and ownership using a
-disposable project and compare the result against the backup before closing
-the maintenance window.
+Confirm the webhook service has a ready endpoint and verify the backups.
+CRD removal deletes HNC configuration and hierarchy data. Detach both
+admission hooks before their service disappears. **Keep the controller
+and its permissions running through CRD deletion** so it can release
+finalizers. If deletion stalls, stop here, inspect the remaining HNC
+objects and restore controller health. See the
+[HNC v1.0.0 uninstall guide](https://github.com/kubernetes-retired/hierarchical-namespaces/blob/v1.0.0/docs/user-guide/how-to.md#admin-uninstall).
 
-Deleting the namespace is not enough on its own: the webhook configurations and
-the CRDs are cluster-scoped, so they outlive it, and a webhook whose service has
-gone blocks every write to a managed namespace when its `failurePolicy` is `Fail`.
+```console
+kubectl delete mutatingwebhookconfiguration hnc-mutating-webhook-configuration
+kubectl delete validatingwebhookconfiguration hnc-validating-webhook-configuration
+kubectl delete crd hierarchyconfigurations.hnc.x-k8s.io hncconfigurations.hnc.x-k8s.io subnamespaceanchors.hnc.x-k8s.io --wait=true --timeout=180s
+kubectl delete ns hnc-system --wait=true --timeout=180s
+kubectl delete clusterrolebinding hnc-manager-rolebinding hnc-proxy-rolebinding
+kubectl delete clusterrole hnc-admin-role hnc-manager-role hnc-proxy-role
+```
+
+Use an existing disposable project namespace with no `kubecube.io/hnc-test`
+label. Set `TEST_NS` to its name. Check that an actual write and readback
+succeed, remove the test label, and confirm ownership against the backup.
+If the dry run fails, check for remaining HNC hooks before retrying.
+
+```console
+kubectl label namespace "${TEST_NS:?set TEST_NS}" kubecube.io/hnc-test=ok --dry-run=server
+kubectl label namespace "$TEST_NS" kubecube.io/hnc-test=ok
+kubectl get namespace "$TEST_NS" -L kubecube.io/hnc-test,kubecube.io/namespace-owner
+kubectl label namespace "$TEST_NS" kubecube.io/hnc-test-
+```
 
 The platform now manages tenancy directly.
 

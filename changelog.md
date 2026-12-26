@@ -441,12 +441,11 @@
   browser-trusted `tls.crt`/`tls.key`; the browser then uses
   `https://<nodeIP>:30444`. The HTTP port still answers `/healthz` for the
   probes and redirects every other path.
-- this release does not remove the HNC deployment an earlier release installed:
-  helm only deletes what it still renders, so the old manager, its webhooks and
-  its CRDs survive an upgrade and keep intercepting writes. Delete the
-  `hnc-system` namespace and the `hnc.x-k8s.io` webhook configurations by hand
-  before upgrading, then clean the tenancy labels HNC wrote off the existing
-  namespaces.
+- Existing HNC installations require a manual migration. Follow the
+  [upgrade runbook](README.md#upgrading-from-a-release-that-installed-hnc)
+  to verify dependencies and backups, detach admission hooks, and allow
+  the controller to finish CRD cleanup before removing its namespace and
+  cluster RBAC. Confirm namespace writes and ownership after migration.
 
 # v1.8.2
 
