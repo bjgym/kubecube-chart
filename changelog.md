@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.51 uses transient hook identities for certificate staging and
+  validating webhook registration. The member can bootstrap without any
+  mounted operator kubeconfig. Certificate generation no longer traces keys.
 - Chart 1.1.50 routes local AI sessions to the in-cluster MCP endpoint
   when no external endpoint is set. Only AI runtime Pods in the configured
   pool can use the additional path, restricted to TCP 8090.

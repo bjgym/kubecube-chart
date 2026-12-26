@@ -103,7 +103,7 @@ spec:
             - -c
             - |
               bash <<'EOF'
-              set -ex
+              set -e
               mkdir -p /opt/configs
               mkdir -p /opt/certs
               cp -r -L /opt/mount/* /opt/configs/
@@ -136,7 +136,7 @@ spec:
             - -c
             - |
               bash <<'EOF'
-              set -ex
+              set -e
               kubectl apply --server-side -f /opt/configs/
               EOF
           volumeMounts:
@@ -159,31 +159,38 @@ metadata:
   annotations:
     "helm.sh/hook": pre-install
     "helm.sh/hook-weight": "1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: Role
 metadata:
   name: kubecube-pre-job
+  namespace: {{ template "kubecube.namespace" . }}
   annotations:
     "helm.sh/hook": pre-install
     "helm.sh/hook-weight": "1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
 rules:
-  - apiGroups: ['*']
-    resources: ['*']
-    verbs: ["get", "watch", "list", "create", "update", "patch", "delete"]
-  - nonResourceURLs: ['*']
-    verbs: ["get"]
+  - apiGroups: [""]
+    resources: [secrets, configmaps]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets, configmaps]
+    resourceNames: [cube-tls-secret, kubecube-static-resources]
+    verbs: [get, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: RoleBinding
 metadata:
   name: kubecube-pre-job
+  namespace: {{ template "kubecube.namespace" . }}
   annotations:
     "helm.sh/hook": pre-install
     "helm.sh/hook-weight": "1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
+  kind: Role
   name: kubecube-pre-job
 subjects:
   - kind: ServiceAccount
