@@ -467,3 +467,10 @@ only environment-owned resources may be removed.
   resources: [agentenvironments]
   verbs: [get, list, create, patch, delete]
 {{- end -}}
+
+{{/* A local AI runtime can use the authenticated resource MCP endpoint without a public URL. */}}
+{{- define "kubecube.agentenvPoolMCP" -}}
+{{- if and (eq (include "kubecube.agentenvEnabled" .) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq (include "kubecube.agentenvCredentialMode" .) "local") (eq (include "kubecube.valueEnabled" .Values.agentenv.local.pool.networkPolicy.enabled) "true") (not .Values.agentenv.mcpURL) (not .Values.agentenv.publicBaseURL) (not .Values.kubecube.authConfig.global.host) -}}
+true
+{{- end -}}
+{{- end -}}

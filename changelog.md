@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.50 routes local AI sessions to the in-cluster MCP endpoint
+  when no external endpoint is set. Only AI runtime Pods in the configured
+  pool can use the additional path, restricted to TCP 8090.
 - Chart 1.1.49 can bind a read-only, node-local archive volume for AgentEnv
   on a single-node offline install. Set `agentenv.toolImportNode` only for
   the bundled archive. External import claims remain supported.

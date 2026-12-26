@@ -636,3 +636,16 @@ if failures:
 
 print('agentenv local mode: local, legacy, off, disabled, upgrade and package renders passed')
 PY
+
+# Two pool egress policies and a single corresponding ingress policy.
+flags="global.componentsEnable.agentenv=true,global.componentsEnable.mcp=true,agentenv.local.enabled=true,agentenv.cubeServiceAccount.create=false"
+render "$workdir/ai.yaml" --set "$flags"
+grep -q 'http://kubecube-mcp.kubecube-system.svc.cluster.local:8090/mcp' "$workdir/ai.yaml"
+test "$(grep -c 'agentenv.kubecube.io/platform-mcp:' "$workdir/ai.yaml")" = 3
+for override in global.componentsEnable.mcp=false agentenv.local.enabled=false agentenv.mcpURL=https://example.org/mcp global.componentsEnable.agentenv=false; do
+  render "$workdir/ai-off.yaml" --set "$flags,$override"
+  if grep -q 'agentenv.kubecube.io/platform-mcp:' "$workdir/ai-off.yaml"; then
+    echo "Unexpected local MCP policy with $override" >&2
+    exit 1
+  fi
+done

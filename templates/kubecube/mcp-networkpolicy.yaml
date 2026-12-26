@@ -1,6 +1,6 @@
 {{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true") }}
-# The MCP endpoint is reached only through the console's nginx, which terminates
-# the browser TLS and proxies `/mcp`; the component has no other ingress. Egress
+# The console proxies `/mcp`. In local mode a session-bound AI runtime may
+# reach the same authenticated endpoint from a named pool namespace. Egress
 # is limited to cube's HTTPS port and to DNS, so a compromised MCP pod cannot
 # reach member clusters or arbitrary services.
 #
@@ -29,6 +29,21 @@ spec:
       ports:
         - protocol: TCP
           port: 8090
+    {{- if eq (include "kubecube.agentenvPoolMCP" .) "true" }}
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: {{ splitList "," (include "kubecube.agentenvLocalNamespacePool" .) | toJson }}
+          podSelector:
+            matchLabels:
+              agentenv.kubecube.io/role: runtime
+              agentenv.kubecube.io/platform-mcp: "true"
+      ports:
+        - protocol: TCP
+          port: 8090
+    {{- end }}
   egress:
     - to:
         - podSelector:

@@ -112,6 +112,9 @@ spec:
             {{- $mcpURL = printf "%s/mcp" (trimSuffix "/" .Values.kubecube.authConfig.global.host) }}
             {{- end }}
             {{- end }}
+            {{- if eq (include "kubecube.agentenvPoolMCP" .) "true" }}
+            {{- $mcpURL = printf "http://kubecube-mcp.%s.svc.cluster.local:8090/mcp" (include "kubecube.namespace" .) }}
+            {{- end }}
             {{- if $mcpURL }}
             - name: KUBECUBE_MCP_URL
               value: {{ $mcpURL | quote }}
