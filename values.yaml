@@ -212,6 +212,9 @@ kubecube:
     # On by default: with it off, a member cluster whose api versions differ
     # from the ones the control plane assumes fails on every request.
     enableVersionConversion: true
+  # Empty disables all channel tests. See KubeCube/docs/alert-channel-test.md.
+  # Pin one saved channel and operator per approval. Never put credentials here.
+  alertTestApprovals: []
   env:
     downloadCharts: "false" # todo: this value can be removed
     downloadChartsUrl: "https://kubecube.nos-eastchina1.126.net/helm-chart/third/third-charts.tar.gz" # todo: this value can be removed

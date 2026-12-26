@@ -62,6 +62,10 @@ spec:
             - -generic-auth-insecure-skip-verify={{ .Values.kubecube.args.genericAuthInsecureSkikVerify }}
             - -enable-version-conversion={{ .Values.kubecube.args.enableVersionConversion }}
           env:
+            {{- with .Values.kubecube.alertTestApprovals }}
+            - name: KUBECUBE_ALERT_TEST_APPROVALS
+              value: {{ . | mustToJson | replace "$" "$$" | quote }}
+            {{- end }}
             - name: CUBE_NAMESPACE
               value: {{ template "kubecube.namespace" . }}
             - name: DOWNLOAD_CHARTS
