@@ -165,6 +165,10 @@ global:
     metricsServer: metrics-server:v0.7.2
     cfssl: cfssl:v1.6.5
     kubectl: bitnami-kubectl:1.25.7
+    # The monitoring addon's Alertmanager secret hook image. The default stays
+    # the published amd64 image; an offline arm64 bundle overrides this with the
+    # project's arm64 build (installer renders the prefix and tag).
+    kubectlTools: docker.io/kubecube/kubectl-tools:1.21.0
 
 # The identity the platform's own components run as. Both Deployments name it,
 # and the ClusterRole that carries the platform's permissions is bound to it

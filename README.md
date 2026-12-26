@@ -480,6 +480,14 @@ single-name pool plus the disabled-network-policy switch, and refuses the
 malformed lists, so a pool that would not provision what the backend needs fails
 in the chart's own check rather than at the first environment create.
 
+The monitoring addon's Alertmanager secret hook image is
+`global.images.kubectlTools`, a repository:tag reference (default
+`docker.io/kubecube/kubectl-tools:1.21.0`, the published amd64 image). An
+offline arm64 bundle overrides it with the project's arm64 build, for example
+`docker-hub.gitee.work/gitee-test/kubectl-tools:v1.9.2-20261226-arm64`; the
+chart splits the reference into the addon's `repository` and `tag` fields, so
+the prefix, project and tag can all be configured.
+
 The source `agentenv-workloads` Namespace and every pool Namespace are marked
 `helm.sh/resource-policy: keep` and retained when AgentEnv is disabled, when the
 mode switches between local and explicit AK/SK, and on Helm uninstall. The

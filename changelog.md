@@ -1,6 +1,11 @@
 # v1.8.3
 
 ## Feature
+- make the hotplug monitoring Alertmanager secret-hook image configurable:
+  `global.images.kubectlTools` accepts a full repository:tag reference and the
+  template splits it into the addon's repository and tag. The default stays the
+  amd64 `docker.io/kubecube/kubectl-tools:1.21.0`; an offline arm64 bundle can
+  point it at the project's arm64 kubectl-tools image without editing the chart.
 - Chart 1.1.48 adds the local dedicated-namespace pool for `dedicated_ns` and AI
   working environments: `agentenv.local.namespacePool` defaults to
   `agentenv-isolated-0` and `agentenv-isolated-1`; each pool namespace gets its
