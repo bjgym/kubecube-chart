@@ -370,10 +370,11 @@ release `kubecube`, while manual examples use `warden`. Use the release
 namespace from the selected context. Stop on permission errors or ambiguity.
 
 ```console
-kubectl config current-context
-helm list -A -o json > releases.json
-kubectl get validatingwebhookconfigurations -o json > webhooks.json
-python3 hack/plan.py --releases releases.json --webhooks webhooks.json --context <reviewed-context>
+context=$(kubectl config current-context)
+echo "$context"
+helm list --kube-context "$context" -A -o json > releases.json
+kubectl --context "$context" get validatingwebhookconfigurations -o json > webhooks.json
+python3 hack/plan.py --releases releases.json --webhooks webhooks.json --context "$context"
 ```
 
 The preview prints commands without executing them. Back up the release and
@@ -385,18 +386,22 @@ release is stuck uninstalling, include it in the inventory with
 `helm list -A -a -o json`, verify its hooks again and retry the uninstall.
 Check `helm list -A -a` and a namespace write in the same context afterwards.
 
-### After helm uninstall
+### After Helm uninstall
 
-The command removes all the Kubernetes components associated with the chart and deletes the release.
+Helm removes the release and its managed resources. Hook RBAC, CRDs and
+their instances can remain. Inspect them in the same context before deciding
+what to remove. Set the shell variable `namespace` to the release namespace shown in the preview. Check the ServiceAccount subjects of each binding and retain
+resources still used by another installation.
 
-> **Note**: There are some RBAC resources that are used by the `preJob` that can not be deleted by the `uninstall` command above. You might have to clean them manually with tools like `kubectl`.  You can clean them by commands:
+~~~console
+kubectl --context "$context" get sa kubecube-pre-job -n "$namespace" -o yaml
+kubectl --context "$context" get clusterrole,clusterrolebinding -o name | grep -E 'kubecube-(pre-job|pre-upgrade)'
+kubectl --context "$context" get all -n "$namespace"
+~~~
 
-```console
-kubectl delete sa/kubecube-pre-job -n kubecube-system
-kubectl delete clusterRole/kubecube-pre-job 
-kubectl delete clusterRoleBinding/kubecube-pre-job
-kubectl delete ns kubecube-system kubecube-monitoring
-```
+Use the reviewed context and release namespace for these commands. A release
+can share a namespace with other workloads. Deleting a namespace also deletes
+resources outside the release.
 
 ## Upgrading
 
