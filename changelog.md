@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.49 can bind a read-only, node-local archive volume for AgentEnv
+  on a single-node offline install. Set `agentenv.toolImportNode` only for
+  the bundled archive. External import claims remain supported.
 - make the hotplug monitoring Alertmanager secret-hook image configurable:
   `global.images.kubectlTools` accepts a full repository:tag reference and the
   template splits it into the addon's repository and tag. The default stays the

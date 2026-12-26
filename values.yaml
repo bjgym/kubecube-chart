@@ -716,6 +716,10 @@ agentenv:
           operator: Exists
         - key: node-role.kubernetes.io/control-plane
           operator: Exists
+  # For a single-node offline install only. Set to the node hostname label
+  # and bootstrap.importClaim to agentenv-tools-import to mount the bundle's
+  # dedicated /opt/kubecube-offline/tools directory read-only.
+  toolImportNode: ""
   # Embedded tool/source service for the unified Runtime. It reuses the agentenv
   # image in `--tool-source` mode and is rendered only while the agentenv
   # component is enabled and this switch is on.
