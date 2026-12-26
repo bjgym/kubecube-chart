@@ -83,6 +83,13 @@ spec:
               value: {{ include "kubecube.agentenvLocalNamespace" . | quote }}
             - name: AGENTENV_LOCAL_CLUSTER
               value: {{ include "kubecube.agentenvLocalCluster" . | quote }}
+            - name: AGENTENV_LOCAL_NAMESPACE_POOL
+              value: {{ include "kubecube.agentenvLocalNamespacePool" . | quote }}
+            {{- $proxyCIDRs := include "kubecube.agentenvPoolProxySourceCIDRs" . }}
+            {{- if $proxyCIDRs }}
+            - name: AGENTENV_POOL_PROXY_SOURCE_CIDRS
+              value: {{ $proxyCIDRs | quote }}
+            {{- end }}
             {{- end }}
             - name: CUBE_URL
               value: {{ include "kubecube.agentenvCubeURL" . | quote }}
@@ -104,6 +111,9 @@ spec:
             {{- else if .Values.kubecube.authConfig.global.host }}
             {{- $mcpURL = printf "%s/mcp" (trimSuffix "/" .Values.kubecube.authConfig.global.host) }}
             {{- end }}
+            {{- end }}
+            {{- if eq (include "kubecube.agentenvPoolMCP" .) "true" }}
+            {{- $mcpURL = printf "http://kubecube-mcp.%s.svc.cluster.local:8090/mcp" (include "kubecube.namespace" .) }}
             {{- end }}
             {{- if $mcpURL }}
             - name: KUBECUBE_MCP_URL

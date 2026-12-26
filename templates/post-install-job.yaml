@@ -14,6 +14,56 @@ data:
 {{- end }}
 ---
 {{- end }}
+# This job only applies the webhook definitions. The member's first Helm
+# revision has no Warden kubeconfig and never needs an operator credential.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubecube-post-job
+  namespace: {{ template "kubecube.namespace" . }}
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-weight": "-2"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubecube-post-job
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-weight": "-2"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
+rules:
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingwebhookconfigurations]
+    verbs: [create]
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingwebhookconfigurations]
+    resourceNames:
+      - warden-validating-webhook-configuration
+      {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.kubecube) "true" }}
+      - kubecube-validating-webhook-configuration
+      {{- end }}
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubecube-post-job
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-weight": "-1"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded,hook-failed
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubecube-post-job
+subjects:
+  - kind: ServiceAccount
+    name: kubecube-post-job
+    namespace: {{ template "kubecube.namespace" . }}
+---
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -40,6 +90,7 @@ spec:
         app.kubernetes.io/instance: kubecube
         helm.sh/chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
     spec:
+      serviceAccountName: kubecube-post-job
       {{- with .Values.global.nodeSelector }}
       nodeSelector:
       {{- toYaml . | nindent 8 }}
@@ -63,21 +114,12 @@ spec:
             - |
               bash <<'EOF'
               set -ex
-              kubectl apply -f /static-resources --kubeconfig /etc/kubeconfigs/local-kubeconfig
+              kubectl apply -f /static-resources
               EOF
           volumeMounts:
             - name: kubecube-static-resources
               mountPath: /static-resources
-            - mountPath: /etc/kubeconfigs
-              name: kubeconfigs
       volumes:
         - name: kubecube-static-resources
           configMap:
             name: kubecube-static-resources
-        - name: kubeconfigs
-          secret:
-            secretName: {{ include "kubecube.kubeconfigsSecretName" . }}
-            defaultMode: 420
-            items:
-              - key: localCluster
-                path: local-kubeconfig

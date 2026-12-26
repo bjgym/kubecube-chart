@@ -1,0 +1,44 @@
+{{- if and (eq (include "kubecube.agentenvToolSourceEnabled" .) "true") .Values.agentenv.toolImportNode }}
+{{- $namespace := include "kubecube.namespace" . -}}
+{{- $pv := printf "%s.%s.tools-import" $namespace .Release.Name -}}
+{{- $bootstrap := .Values.agentenv.toolSource.bootstrap -}}
+{{- if or (ne $bootstrap.mode "offline") (ne $bootstrap.importClaim "agentenv-tools-import") (not (regexMatch "^[a-zA-Z0-9][a-zA-Z0-9._-]*$" $bootstrap.importFile)) }}
+{{- fail "toolImportNode requires offline mode, importClaim agentenv-tools-import and an archive basename" }}
+{{- end }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $pv }}
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: {{ $namespace }}
+    name: agentenv-tools-import
+  local:
+    path: /opt/kubecube-offline/tools
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - {{ .Values.agentenv.toolImportNode | quote }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agentenv-tools-import
+  namespace: {{ $namespace }}
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  volumeName: {{ $pv }}
+  resources:
+    requests:
+      storage: 2Gi
+{{- end }}

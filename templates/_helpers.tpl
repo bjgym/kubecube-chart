@@ -312,3 +312,165 @@ bounded internal environment grant. Only those two Deployments read it.
 {{- define "kubecube.mcpEnvironmentSecretName" -}}
 {{- default "kubecube-mcp-environment" .Values.agentenv.mcpEnvironmentSecret.secretName -}}
 {{- end -}}
+
+{{/*
+The control-plane source ranges the kube-apiserver's Pod Proxy connects from, as a
+comma-separated list of CIDRs passed to the backend as
+AGENTENV_POOL_PROXY_SOURCE_CIDRS.
+
+A pooled environment's per-environment NetworkPolicy admits envd/noVNC to these
+addresses only. The apiserver runs with hostNetwork, so no namespaceSelector and no
+podSelector can name it: the peer has to be an address range.
+
+The range is NOT the node's InternalIP in every cluster. Measured on a Calico IPIP
+pivot: the apiserver is hostNetwork on 172.20.0.37, yet every request it makes to a
+Pod on another node leaves through the `tunl0` tunnel with source 10.244.47.0/32, so
+a policy naming 172.20.0.37/32 blocks the Pod Proxy entirely. A chart cannot run
+`ip route get`, so guessing here would produce a policy that silently breaks seed in
+exactly the clusters where it matters.
+
+Resolution order:
+  1. agentenv.local.pool.proxySourceCIDRs, when the operator set it. The one-click
+     installer fills this in from the cluster it just built (see
+     detect_control_plane_cidrs, which prefers the IPIP tunnel address), so an
+     ordinary install never needs a human to copy an address.
+  2. empty. A pooled environment then gets no Pod Proxy ingress at all and its envd
+     port stays closed, which is the safe default: an unreachable seed is a visible
+     failure, an address guessed from the wrong interface is a broken cluster, and a
+     port-only rule is a silent hole in the tenant boundary.
+Nothing here hardcodes a cluster's network.
+*/}}
+{{- define "kubecube.agentenvPoolProxySourceCIDRs" -}}
+{{- $raw := dig "pool" "proxySourceCIDRs" (list) (dig "local" dict (.Values.agentenv | default dict)) -}}
+{{- if kindIs "string" $raw -}}
+{{- $raw = splitList "," $raw -}}
+{{- end -}}
+{{- $out := list -}}
+{{- range $item := $raw -}}
+{{- $cidr := trim (toString $item) -}}
+{{- if $cidr -}}
+{{- $out = append $out $cidr -}}
+{{- end -}}
+{{- end -}}
+{{- join "," $out -}}
+{{- end -}}
+
+{{/*
+The dedicated-namespace pool used by local dedicated_ns and AI working
+environments. It is an explicit list of namespaces Helm pre-provisions; the
+backend receives it as AGENTENV_LOCAL_NAMESPACE_POOL (comma separated) and may
+only place dedicated environments there. Shared environments still use
+agentenv.local.namespace.
+*/}}
+{{- define "kubecube.agentenvLocalNamespacePool" -}}
+{{- $raw := .Values.agentenv.local.namespacePool -}}
+{{- if kindIs "string" $raw -}}
+{{- $raw = splitList "," $raw -}}
+{{- end -}}
+{{- if not $raw -}}
+{{- fail "agentenv.local.namespacePool must name at least one dedicated workspace namespace when local mode is enabled" -}}
+{{- end -}}
+{{- $source := include "kubecube.agentenvLocalNamespace" . -}}
+{{- $seen := dict -}}
+{{- $out := list -}}
+{{- range $raw -}}
+{{- $name := trim (toString .) -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $name) -}}
+{{- fail (printf "agentenv.local.namespacePool contains invalid namespace name %q" $name) -}}
+{{- end -}}
+{{- if eq $name $source -}}
+{{- fail (printf "agentenv.local.namespacePool must not include the source workspace %q" $source) -}}
+{{- end -}}
+{{- if hasKey $seen $name -}}
+{{- fail (printf "agentenv.local.namespacePool contains duplicate namespace %q" $name) -}}
+{{- end -}}
+{{- $_ := set $seen $name true -}}
+{{- $out = append $out $name -}}
+{{- end -}}
+{{- join "," $out -}}
+{{- end -}}
+
+{{/*
+The namespaced Role rules the local orchestrator ServiceAccount gets in the
+source workspace and in every pre-provisioned dedicated namespace. These are
+the exact resources local_service.go allows; the create verb is required
+because Kubernetes authorizes a server-side-apply PATCH that creates an absent
+object as both create and patch. Keep this list identical in every pool
+namespace.
+*/}}
+{{- define "kubecube.agentenvLocalRoleRules" -}}
+- apiGroups: [""]
+  resources: [services, configmaps, secrets, persistentvolumeclaims]
+  verbs: [get, create, patch, delete]
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list]
+- apiGroups: [""]
+  resources: [pods/proxy]
+  verbs: [get, create, update]
+- apiGroups: [apps]
+  resources: [deployments, statefulsets, daemonsets]
+  verbs: [get, create, patch, delete]
+- apiGroups: [batch]
+  resources: [jobs]
+  verbs: [get, create, patch, delete]
+- apiGroups: [networking.k8s.io]
+  resources: [networkpolicies, ingresses]
+  verbs: [get, create, patch, delete]
+- apiGroups: [app.kubecube.io]
+  resources: [agentenvironments]
+  verbs: [get, create, patch, delete]
+{{- end -}}
+
+{{/*
+Pool namespaces additionally allow listing the whitelisted environment
+resources plus deleting leftover runtime Pods. The backend uses that to verify
+a pool namespace is completely empty before it can be reused, so a previous
+tenant/environment can never leak resources into the next one. This list is
+deliberately separate from the shared-workspace rules above: the shared
+agentenv-workloads Role is not expanded. Cleanup must ignore Kubernetes-managed
+defaults such as the kube-root-ca.crt ConfigMap and the default ServiceAccount;
+only environment-owned resources may be removed.
+*/}}
+{{- define "kubecube.agentenvLocalPoolRoleRules" -}}
+# The verbs are exactly what platform/local_service.go's pool branch authorizes:
+# it admits GET/PATCH/DELETE on localPoolListable, plus pods/proxy. `create` is
+# added because Kubernetes authorizes a server-side-apply PATCH that creates an
+# absent object as both create and patch. `list` is added because the reuse proof
+# lists every kind before and after cleanup; without it a namespace could never
+# be verified empty and released.
+- apiGroups: [""]
+  resources: [services, configmaps, secrets, persistentvolumeclaims]
+  verbs: [get, list, create, patch, delete]
+# Read-only. local_service.go never issues a Pod DELETE: its pool branch would
+# admit one, but the cleanup path only deletes objects whose name matches the
+# environment prefix regexp, and a pooled environment's objects keep their
+# canonical names (runtime, agentenv-env, ...). A rule nothing can reach is a
+# standing permission to delete arbitrary Pods in a tenant namespace, so it is
+# not granted.
+- apiGroups: [""]
+  resources: [pods]
+  verbs: [get, list]
+- apiGroups: [""]
+  resources: [pods/proxy]
+  verbs: [get, create, update]
+- apiGroups: [apps]
+  resources: [deployments, statefulsets, daemonsets]
+  verbs: [get, list, create, patch, delete]
+- apiGroups: [batch]
+  resources: [jobs]
+  verbs: [get, list, create, patch, delete]
+- apiGroups: [networking.k8s.io]
+  resources: [networkpolicies, ingresses]
+  verbs: [get, list, create, patch, delete]
+- apiGroups: [app.kubecube.io]
+  resources: [agentenvironments]
+  verbs: [get, list, create, patch, delete]
+{{- end -}}
+
+{{/* A local AI runtime can use the authenticated resource MCP endpoint without a public URL. */}}
+{{- define "kubecube.agentenvPoolMCP" -}}
+{{- if and (eq (include "kubecube.agentenvEnabled" .) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq (include "kubecube.agentenvCredentialMode" .) "local") (eq (include "kubecube.valueEnabled" .Values.agentenv.local.pool.networkPolicy.enabled) "true") (not .Values.agentenv.mcpURL) (not .Values.agentenv.publicBaseURL) (not .Values.kubecube.authConfig.global.host) -}}
+true
+{{- end -}}
+{{- end -}}

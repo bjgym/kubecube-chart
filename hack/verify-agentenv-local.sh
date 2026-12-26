@@ -84,6 +84,30 @@ render "$workdir/upgrade.yaml" \
   --is-upgrade \
   --set-string global.componentsEnable.agentenv=true \
   --set agentenv.cubeServiceAccount.create=false
+# A customized pool: the chart must provision exactly the configured names, in the
+# configured order, and nothing else.
+render "$workdir/custom-pool.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
+  --set-string 'agentenv.local.namespacePool={pool-a,pool-b}'
+# A single-namespace pool is legal; an empty one is not (see the refusal cases below).
+render "$workdir/single-pool.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
+  --set-string 'agentenv.local.namespacePool={pool-only}'
+# The pool isolation baseline is switchable, and turning it off must actually remove it.
+render "$workdir/no-netpol.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
+  --set-string agentenv.local.pool.networkPolicy.enabled=false
+# The control-plane Pod Proxy source. An explicit value must reach the backend as
+# the comma-separated AGENTENV_POOL_PROXY_SOURCE_CIDRS; without one (no cluster to
+# look up in an offline render) the variable must be absent, so a pooled
+# environment's envd port stays closed rather than opening to every source.
+render "$workdir/proxy-cidr.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
+  --set-string 'agentenv.local.pool.proxySourceCIDRs={10.9.9.9/32,10.9.9.10/32}'
 
 if helm template "$RELEASE" "$CHART" -n kubecube-system \
   --set-string global.componentsEnable.agentenv=true \
@@ -97,6 +121,31 @@ if helm template "$RELEASE" "$CHART" -n kubecube-system \
   echo 'FAIL: a lone legacy accessKey rendered instead of being refused' >&2
   exit 1
 fi
+
+# The pool is a security boundary: a malformed one must fail the render instead of
+# provisioning something the operator did not mean (a duplicate would hand two
+# environments the same namespace, the source workspace would collapse the shared and
+# the exclusive model, and an invalid DNS name would be rejected by the API server
+# halfway through an install).
+refuse_pool() { # label, pool value
+  local label=$1 value=$2
+  if helm template "$RELEASE" "$CHART" -n kubecube-system \
+    --set-string global.componentsEnable.agentenv=true \
+    --set agentenv.cubeServiceAccount.create=false \
+    --set-string "agentenv.local.namespacePool=${value}" >"$workdir/refuse.${label}.out" 2>&1; then
+    echo "FAIL: pool '${label}' rendered instead of being refused" >&2
+    exit 1
+  fi
+  if ! grep -q 'namespacePool' "$workdir/refuse.${label}.out"; then
+    echo "FAIL: pool '${label}' was refused without naming agentenv.local.namespacePool" >&2
+    sed -e 's/^/       /' "$workdir/refuse.${label}.out" >&2
+    exit 1
+  fi
+}
+refuse_pool empty '{}'
+refuse_pool duplicate '{pool-a,pool-a}'
+refuse_pool source '{agentenv-workloads}'
+refuse_pool invalid-name '{Pool-A}'
 
 helm package "$CHART" -d "$workdir" >/dev/null
 
@@ -274,6 +323,201 @@ def check_local_mode(docs, label, labels_expected):
     return dep
 
 
+def check_pool(docs, label, expected, want_netpol=True):
+    """Assert the dedicated-namespace pool contract for one render.
+
+    The pool is the security boundary that carries local dedicated_ns and AI working
+    environments: it is pre-provisioned by Helm, exclusive per environment, hidden from
+    the console space selector, retained across disable/switch/uninstall, and bound to
+    the orchestrator identity with a narrow namespaced Role only.
+    """
+    pool_ns = [
+        d for d in docs
+        if d.get('kind') == 'Namespace'
+        and (d.get('metadata') or {}).get('labels', {}).get('kubecube.io/agentenv-workspace-pool') == 'true'
+    ]
+    names = [(d.get('metadata') or {}).get('name') for d in pool_ns]
+    if names != expected:
+        fail('%s: pool namespaces %r, want %r' % (label, names, expected))
+
+    for ns in pool_ns:
+        name = ns['metadata']['name']
+        annotations = ns['metadata'].get('annotations', {})
+        labels = ns['metadata'].get('labels', {})
+        if annotations.get('helm.sh/resource-policy') != 'keep':
+            fail('%s: pool namespace %s must carry helm.sh/resource-policy=keep' % (label, name))
+        if annotations.get('kubecube.io/agentenv-workspace-pool') != 'true':
+            fail('%s: pool namespace %s must carry the pool marker annotation' % (label, name))
+        # Hidden from the console space selector: the owner is the platform component,
+        # never a project/tenant, and the level is the agentenv dedicated level. No
+        # tenant label means no tenant membership grants access.
+        if labels.get('kubecube.io/namespace-owner') != 'agentenv':
+            fail('%s: pool namespace %s owner label %r, want agentenv' % (label, name, labels.get('kubecube.io/namespace-owner')))
+        if labels.get('kubecube.io/namespace-level') != 'agentenv':
+            fail('%s: pool namespace %s level label %r, want agentenv' % (label, name, labels.get('kubecube.io/namespace-level')))
+        if 'kubecube.io/namespace-tenant' in labels:
+            fail('%s: pool namespace %s must not carry a tenant label' % (label, name))
+
+        sa = objects(docs, 'ServiceAccount', 'agentenv-orchestrator', 'kubecube-system')
+        if len(sa) != 1:
+            fail('%s: pool requires the agentenv-orchestrator ServiceAccount' % label)
+        roles = objects(docs, 'Role', 'agentenv-orchestrator', name)
+        bindings = objects(docs, 'RoleBinding', 'agentenv-orchestrator', name)
+        if len(roles) != 1 or len(bindings) != 1:
+            fail('%s: pool namespace %s needs exactly one Role and RoleBinding, found %d/%d'
+                 % (label, name, len(roles), len(bindings)))
+        quotas = objects(docs, 'ResourceQuota', 'agentenv-quota', name)
+        limits = objects(docs, 'LimitRange', 'agentenv-limits', name)
+        if len(quotas) != 1 or len(limits) != 1:
+            fail('%s: pool namespace %s needs one ResourceQuota and LimitRange, found %d/%d'
+                 % (label, name, len(quotas), len(limits)))
+        # Retention is deliberately split: the namespace and its guards are kept,
+        # its grants are not. A retained namespace must not retain a live grant,
+        # or disabling agentenv / switching to AK/SK / uninstalling would leave the
+        # orchestrator able to act in a tenant-owned namespace.
+        for kind, obj_name in (('Role', 'agentenv-orchestrator'), ('RoleBinding', 'agentenv-orchestrator')):
+            found = objects(docs, kind, obj_name, name)
+            if found:
+                kept = (found[0].get('metadata', {}).get('annotations', {}) or {}).get('helm.sh/resource-policy')
+                if kept == 'keep':
+                    fail('%s: pool %s in %s is retained; disabling local mode, switching to AK/SK or '
+                         'uninstalling must revoke it' % (label, kind, name))
+        for kind, obj_name in (('ResourceQuota', 'agentenv-quota'), ('LimitRange', 'agentenv-limits'),
+                               ('NetworkPolicy', 'agentenv-isolated-default')):
+            found = objects(docs, kind, obj_name, name)
+            if found:
+                kept = (found[0].get('metadata', {}).get('annotations', {}) or {}).get('helm.sh/resource-policy')
+                if kept != 'keep':
+                    fail('%s: pool %s in %s must stay retained with the namespace: it is a guard, '
+                         'not a grant' % (label, kind, name))
+
+        netpols = objects(docs, 'NetworkPolicy', 'agentenv-isolated-default', name)
+        if want_netpol and len(netpols) != 1:
+            fail('%s: pool namespace %s needs the isolation NetworkPolicy, found %d' % (label, name, len(netpols)))
+        if not want_netpol and netpols:
+            fail('%s: networkPolicy.enabled=false must not render a pool NetworkPolicy in %s' % (label, name))
+
+        if quotas:
+            hard = quotas[0].get('spec', {}).get('hard', {})
+            # The defaults must cover a 2 CPU / 4 Gi environment including its init
+            # containers, or the first environment fails to schedule in a fresh namespace.
+            for key in ('pods', 'requests.cpu', 'requests.memory', 'limits.cpu', 'limits.memory', 'persistentvolumeclaims'):
+                if key not in hard:
+                    fail('%s: pool quota in %s is missing %s' % (label, name, key))
+        if netpols:
+            spec = netpols[0].get('spec', {})
+            if sorted(spec.get('policyTypes', [])) != ['Egress', 'Ingress']:
+                fail('%s: pool NetworkPolicy in %s must be default-deny on both directions' % (label, name))
+            text = repr(spec)
+            # envd seed (18080) and noVNC (6080) arrive through the kube-apiserver
+            # Pod HTTP Proxy, not from the agentenv Pod: the environment policy lets
+            # those ports in from any peer (its port-only ingress rule), so the
+            # baseline only has to avoid cutting them off. DNS is the egress side.
+            for port in ('18080', '6080', '53'):
+                if port not in text:
+                    fail('%s: pool NetworkPolicy in %s does not keep port %s reachable' % (label, name, port))
+            # MCP: a Pod NetworkPolicy is a union, so every rule this baseline adds is
+            # permanent and cannot be narrowed by the per-environment policy. The AI
+            # environment therefore reaches the platform MCP surface through the
+            # release namespace's agentenv Pods on the LLM-proxy port, and nothing
+            # wider. A rule that admitted the whole release namespace, or any peer at
+            # all, on that port would hand the endpoint to anything running here.
+            mcp_rules = []
+            lport = str(8081)
+            for rule in spec.get('egress', []):
+                ports = [str(p.get('port')) for p in (rule.get('ports') or [])]
+                if lport in ports:
+                    mcp_rules.append(rule)
+            if not mcp_rules:
+                fail('%s: pool NetworkPolicy in %s does not keep the MCP/LLM proxy port %s reachable'
+                     % (label, name, lport))
+            for rule in mcp_rules:
+                peers = rule.get('to') or []
+                if not peers:
+                    fail('%s: pool NetworkPolicy in %s admits port %s to every peer'
+                         % (label, name, lport))
+                    continue
+                for peer in peers:
+                    if 'ipBlock' in peer:
+                        fail('%s: pool NetworkPolicy in %s admits port %s to an ipBlock'
+                             % (label, name, lport))
+                    if 'namespaceSelector' not in peer:
+                        fail('%s: pool NetworkPolicy in %s admits port %s to a bare podSelector, '
+                             'which matches this namespace only' % (label, name, lport))
+                    sel = (peer.get('namespaceSelector') or {}).get('matchLabels') or {}
+                    if sel.get('kubernetes.io/metadata.name') != 'kubecube-system':
+                        fail('%s: pool NetworkPolicy in %s admits port %s to namespace %r, want the '
+                             'release namespace' % (label, name, lport, sel))
+                    pod = (peer.get('podSelector') or {}).get('matchLabels') or {}
+                    if pod.get('kubecube.io/app') != 'agentenv':
+                        fail('%s: pool NetworkPolicy in %s admits port %s to Pods labelled %r, want '
+                             'kubecube.io/app=agentenv' % (label, name, lport, pod))
+
+        if roles:
+            actual = {}
+            for rule in roles[0].get('rules', []):
+                resources = rule.get('resources', [])
+                groups = rule.get('apiGroups', [])
+                verbs = rule.get('verbs', [])
+                if '*' in resources or '*' in groups or '*' in verbs:
+                    fail('%s: pool Role in %s contains a wildcard rule' % (label, name))
+                for forbidden in ('namespaces', 'clusterroles', 'clusterrolebindings', 'rolebindings', 'serviceaccounts'):
+                    if forbidden in resources:
+                        fail('%s: pool Role in %s grants %s' % (label, name, forbidden))
+                if 'create' in verbs and ('namespaces' in resources or 'persistentvolumes' in resources):
+                    fail('%s: pool Role in %s grants global object creation' % (label, name))
+                for group in groups:
+                    for resource in resources:
+                        actual[(group, resource)] = set(verbs)
+            # The cleanup whitelist: listing the environment resources and deleting
+            # leftover runtime Pods. A namespace is only reusable once cleanup verified
+            # it is empty, so list on the whitelist is required and nothing else is.
+            expected_whitelist = {
+                ('', 'configmaps'), ('', 'persistentvolumeclaims'), ('', 'secrets'), ('', 'services'),
+                ('', 'pods'), ('', 'pods/proxy'),
+                ('apps', 'daemonsets'), ('apps', 'deployments'), ('apps', 'statefulsets'),
+                ('batch', 'jobs'),
+                ('networking.k8s.io', 'ingresses'), ('networking.k8s.io', 'networkpolicies'),
+                ('app.kubecube.io', 'agentenvironments'),
+            }
+            if set(actual) != expected_whitelist:
+                fail('%s: pool Role in %s rules differ from the cleanup whitelist: %r'
+                     % (label, name, sorted(set(actual) - expected_whitelist)))
+            for key, verbs in actual.items():
+                if key != ('', 'pods/proxy') and 'update' in verbs:
+                    fail('%s: pool Role in %s grants update outside pods/proxy: %r' % (label, name, key))
+                if key[1] in ('configmaps', 'secrets', 'services', 'persistentvolumeclaims',
+                              'deployments', 'statefulsets', 'daemonsets', 'jobs',
+                              'networkpolicies', 'ingresses', 'agentenvironments', 'pods'):
+                    if 'list' not in verbs:
+                        fail('%s: pool Role in %s must allow list on %s for the reuse check' % (label, name, key[1]))
+                if key == ('', 'pods') and 'delete' in verbs:
+                    fail('%s: pool Role in %s grants Pod delete, which the local client never issues: '
+                         'cleanup only deletes objects matching the environment prefix, and a pooled '
+                         'environment keeps canonical object names' % (label, name))
+
+        if bindings:
+            binding = bindings[0]
+            if binding.get('roleRef', {}).get('kind') != 'Role':
+                fail('%s: pool RoleBinding in %s must reference a namespaced Role' % (label, name))
+            subjects = binding.get('subjects', [])
+            if len(subjects) != 1:
+                fail('%s: pool RoleBinding in %s must bind exactly one subject' % (label, name))
+            else:
+                subject = subjects[0]
+                if (subject.get('kind'), subject.get('name'), subject.get('namespace')) != (
+                        'ServiceAccount', 'agentenv-orchestrator', 'kubecube-system'):
+                    fail('%s: pool RoleBinding in %s binds %r' % (label, name, subject))
+
+    # The backend receives the same list as one comma-separated variable.
+    dep = deployment(docs)
+    if dep and expected:
+        env = container_env(dep['spec']['template']['spec'])
+        if env.get('AGENTENV_LOCAL_NAMESPACE_POOL', {}).get('value') != ','.join(expected):
+            fail('%s: AGENTENV_LOCAL_NAMESPACE_POOL %r, want %r'
+                 % (label, env.get('AGENTENV_LOCAL_NAMESPACE_POOL', {}).get('value'), ','.join(expected)))
+
+
 local = load('local.yaml')
 check_local_mode(local, 'local', {
     'kubecube.io/namespace-owner': 'project-project-a',
@@ -295,6 +539,46 @@ local_names = sorted((d.get('kind'), (d.get('metadata') or {}).get('name')) for 
 upgrade_names = sorted((d.get('kind'), (d.get('metadata') or {}).get('name')) for d in upgrade)
 if local_names != upgrade_names:
     fail('upgrade: rendered object set differs from the install render')
+
+# The pool is provisioned for the default local mode in every render that keeps local
+# mode on: install, unowned and upgrade. A customized pool provisions exactly its names.
+DEFAULT_POOL = ['agentenv-isolated-0', 'agentenv-isolated-1']
+check_pool(load('local.yaml'), 'local-pool', DEFAULT_POOL)
+check_pool(load('unowned.yaml'), 'unowned-pool', DEFAULT_POOL)
+check_pool(load('upgrade.yaml'), 'upgrade-pool', DEFAULT_POOL)
+check_pool(load('custom-pool.yaml'), 'custom-pool', ['pool-a', 'pool-b'])
+check_pool(load('single-pool.yaml'), 'single-pool', ['pool-only'])
+check_pool(load('no-netpol.yaml'), 'no-netpol', DEFAULT_POOL, want_netpol=False)
+# The control-plane Pod Proxy source is the only way a pooled environment's envd
+# becomes reachable through the apiserver. It must be explicit or auto-detected,
+# never a port-only rule, and never omitted silently.
+proxy = load('proxy-cidr.yaml')
+proxy_env = container_env(deployment(proxy)['spec']['template']['spec'])
+if proxy_env.get('AGENTENV_POOL_PROXY_SOURCE_CIDRS', {}).get('value') != '10.9.9.9/32,10.9.9.10/32':
+    fail('proxy-cidr: AGENTENV_POOL_PROXY_SOURCE_CIDRS %r, want the configured CSV'
+         % proxy_env.get('AGENTENV_POOL_PROXY_SOURCE_CIDRS', {}).get('value'))
+# The address is never guessed. Measured on a Calico IPIP pivot, the apiserver is
+# hostNetwork on the master's node IP yet reaches Pods through tunl0 with the tunnel's
+# own source, so a policy naming the node IP blocks the Pod Proxy entirely. An offline
+# render must therefore leave the variable out rather than derive it.
+for name, docs in (('local', local), ('unowned', unowned), ('upgrade', upgrade)):
+    env = container_env(deployment(docs)['spec']['template']['spec'])
+    if 'AGENTENV_POOL_PROXY_SOURCE_CIDRS' in env:
+        fail('%s: an offline render must not invent a control-plane source' % name)
+# Explicit AK/SK and local.enabled=false are the two ways to leave local mode. Neither may
+# provision a pool: the identities that would use it are not rendered either.
+pool_off = [
+    d for d in load('legacy.yaml') + load('off.yaml') + load('disabled.yaml')
+    if d.get('kind') == 'Namespace'
+    and (d.get('metadata') or {}).get('labels', {}).get('kubecube.io/agentenv-workspace-pool') == 'true'
+]
+if pool_off:
+    fail('legacy/off/disabled: a pool namespace was provisioned outside local mode: %r'
+         % [d['metadata']['name'] for d in pool_off])
+for name in ('legacy', 'off'):
+    env = container_env(deployment(load(name + '.yaml'))['spec']['template']['spec'])
+    if 'AGENTENV_LOCAL_NAMESPACE_POOL' in env:
+        fail('%s: non-local mode must not pass AGENTENV_LOCAL_NAMESPACE_POOL' % name)
 
 legacy = load('legacy.yaml')
 if objects(legacy, 'ServiceAccount', 'agentenv-orchestrator') or objects(legacy, 'Role', 'agentenv-orchestrator'):
@@ -352,3 +636,16 @@ if failures:
 
 print('agentenv local mode: local, legacy, off, disabled, upgrade and package renders passed')
 PY
+
+# Two pool egress policies and a single corresponding ingress policy.
+flags="global.componentsEnable.agentenv=true,global.componentsEnable.mcp=true,agentenv.local.enabled=true,agentenv.cubeServiceAccount.create=false"
+render "$workdir/ai.yaml" --set "$flags"
+grep -q 'http://kubecube-mcp.kubecube-system.svc.cluster.local:8090/mcp' "$workdir/ai.yaml"
+test "$(grep -c 'agentenv.kubecube.io/platform-mcp:' "$workdir/ai.yaml")" = 3
+for override in global.componentsEnable.mcp=false agentenv.local.enabled=false agentenv.mcpURL=https://example.org/mcp global.componentsEnable.agentenv=false; do
+  render "$workdir/ai-off.yaml" --set "$flags,$override"
+  if grep -q 'agentenv.kubecube.io/platform-mcp:' "$workdir/ai-off.yaml"; then
+    echo "Unexpected local MCP policy with $override" >&2
+    exit 1
+  fi
+done

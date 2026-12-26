@@ -1,3 +1,10 @@
+{{- $kubectlToolsImage := include "kubecube.hubImage" (dict "name" .Values.global.images.kubectlTools "override" "" "root" .) -}}
+{{- $kubectlToolsParts := splitList ":" $kubectlToolsImage -}}
+{{- if lt (len $kubectlToolsParts) 2 -}}
+{{- fail "global.images.kubectlTools must be a repository:tag reference" -}}
+{{- end -}}
+{{- $kubectlToolsTag := last $kubectlToolsParts -}}
+{{- $kubectlToolsRepository := join ":" (initial $kubectlToolsParts) -}}
 apiVersion: hotplug.kubecube.io/v1
 kind: Hotplug
 metadata:
@@ -25,8 +32,8 @@ spec:
             configSecret: kubecube-monitoring-alertmanager-config
           secret:
             image:
-              repository: docker.io/kubecube/kubectl-tools
-              tag: "1.21.0"
+              repository: {{ $kubectlToolsRepository }}
+              tag: {{ $kubectlToolsTag | quote }}
         grafana:
           enabled: false
         prometheus:
