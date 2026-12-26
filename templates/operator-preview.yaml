@@ -1,0 +1,35 @@
+{{- if .Values.operatorPreview }}
+{{- $g := .Values.global -}}
+{{- $agent := .Values.agentenv -}}
+{{- $storage := default "cluster default" $g.storageClass -}}
+{{- if or (not $g.nodeIP) (eq $g.nodeIP "x.x.x.x") (eq $g.nodeIP "0.0.0.0") }}
+{{- fail "Set global.nodeIP to a reachable address in the environment overlay" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubecube-operator-preview
+data:
+  plan: |
+    {{- include "kubecube.operatorNotes" . | nindent 4 }}
+    Certificate mode {{ $g.certs.mode }}
+    Default storage {{ $storage }}
+    {{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
+    Postgres storage {{ default $storage $agent.db.storageClassName }}
+    Tool storage {{ if $agent.toolSource.storage.existingClaim }}existing claim{{ else }}{{ default $storage $agent.toolSource.storage.storageClassName }}{{ end }}
+    Pipeline storage {{ if $agent.pipeline.cache.existingClaim }}existing claim{{ else }}{{ default $storage $agent.pipeline.cache.storageClassName }}{{ end }}
+    Postgres password {{ include "kubecube.secretSource" (dict "external" $agent.db.existingSecret "value" $agent.db.password "placeholder" "agentenv-db-change-me") }}
+    DB encryption key {{ include "kubecube.secretSource" (dict "external" $agent.db.existingSecret "value" $agent.encKey "placeholder" "") }}
+    AgentEnv API key {{ include "kubecube.secretSource" (dict "external" (or $agent.db.existingSecret $agent.cubeServiceAccount.existingSecret) "value" $agent.cubeServiceAccount.accessKey "placeholder" "") }}
+    {{- end }}
+    {{- range $key, $enabled := $g.dependencesEnable }}
+    {{ $key }} {{ if eq (include "kubecube.valueEnabled" $enabled) "true" }}install{{ else }}external or disabled{{ end }}
+    {{- end }}
+    JWT {{ if $g.existingJwtSecret }}external reference{{ else if eq $g.jwtSecret "auto" }}retain if present, otherwise generate{{ else if $g.jwtSecret }}configured global value{{ else }}legacy component defaults or lookup (use global.jwtSecret=auto to generate once and reuse){{ end }}
+    Local kubeconfig {{ include "kubecube.secretSource" (dict "external" $g.existingKubeconfigsSecret "value" $g.localKubeConfig "placeholder" "xx") }}
+    Pivot kubeconfig {{ include "kubecube.secretSource" (dict "external" $g.existingKubeconfigsSecret "value" $g.pivotKubeConfig "placeholder" "xx") }}
+    {{- if eq (include "kubecube.valueEnabled" $g.componentsEnable.mcp) "true" }}
+    MCP token retain if present, otherwise generate
+    {{- end }}
+  registry: {{ default $g.hub.registry $g.imageRegistryOverride | quote }}
+{{- end }}

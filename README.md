@@ -55,15 +55,48 @@ helm upgrade --install kubecube ./kubecube-chart \
 
 For a member cluster, pair `profiles/member.yaml` with `envs/member-cluster.yaml` and its own private credentials overlay.
 
+### Preview the actual installation
+
+From the chart directory run these read-only commands with Helm 3, Python 3
+and PyYAML. Pass the same files, including your private overlay, in the same
+order as the planned upgrade. The optional `--upgrade` flag simulates upgrade
+hooks locally. The preview reads no live Secrets and never prints Secret data.
+Keep `operatorPreview` unset for real deployments.
+
+```console
+python3 hack/plan.py -f values/profiles/pivot-core.yaml -f values/envs/vm-local.yaml
+python3 hack/plan.py -f values/profiles/pivot-full.yaml -f values/envs/vm-local.yaml -f ./kubecube.secret.yaml
+python3 hack/plan.py --release warden -f values/profiles/member.yaml -f values/envs/member-cluster.yaml
+```
+
+Replace example node addresses before installation. Check effective storage
+overrides, the certificate mode, and external dependencies. Lines marked
+`external` still use a host outside your chosen registry. The inventory
+includes rendered workload and hook images and their image environment
+variables. Dynamic images selected by users later require separate mirroring.
+
+The base and core pivot values select pivot-managed installation. The full
+profile enables self-registration. The Cube-specific overlay switches back
+to pivot-managed installation. The last layer setting
+`kubecube.env.wardenRegisterModeEnable` determines the console workflow.
+The preview shows that file. Helm's completion notes show the effective mode.
+
 ### Private registry mirroring
 
-The [build manifest](../doc/mesh-image-build-manifest-zh_CN.md) lists 27 images under `docker-hub.gitee.work/gitee-test`. Set `global.hub.registry` and `global.hub.project` to change their location. The defaults for cube, warden, netmgmt and MCP use full Docker Hub references in `global.images`. Override these separately if your registry also hosts them.
+The [build manifest](../doc/mesh-image-build-manifest-zh_CN.md) lists 27 images under `docker-hub.gitee.work/gitee-test`. Set `global.hub.registry` and `global.hub.project` to change their location. Fully qualified image references supplied in overlays bypass the hub setting.
 
 Set `global.imageRegistryOverride` to mirror all chart images. A prefix such as `harbor.corp.internal/mirror` preserves the project path, so an image from `gitee-test` resolves to `harbor.corp.internal/mirror/gitee-test/<name>:<tag>`. Set `global.imagePullSecrets` if the mirror requires credentials. When `mcp.sandbox.allowedRegistries` is empty, the sandbox allows only the effective registry host.
 
 ### Upgrading with preserved credentials
 
 `helm upgrade --install ... --wait --timeout 10m` applies the rendered manifests and waits for the release to become ready. When chart-managed Secret inputs are empty or still at their documented placeholder, Helm `lookup` retains generated JWT, kubeconfig, agentenv credential, PostgreSQL, encryption-key, and MCP token values across upgrades. Use `global.existingJwtSecret`, `global.existingKubeconfigsSecret`, or `agentenv.db.existingSecret` to reference externally managed Secrets instead.
+
+An explicit setting overwrites the stored value. External references leave
+lifecycle management to the named Secret. Retention needs an existing Secret
+and access for Helm lookup. An offline preview reports this policy rather
+than claiming to have checked the cluster. Use `global.jwtSecret: auto` to
+generate once and reuse. An empty global input can still resolve to a legacy
+component value. Replace the `xx` kubeconfig examples for fresh installs.
 
 ### Upgrading the existing Cube cluster
 
@@ -111,6 +144,7 @@ The upgrade runs only if all checks pass.
 
 ```console
 export KUBECONFIG="$HOME/.kube/config.cube"
+export EXPECTED_CUBE_CONTEXT='replace-with-independently-reviewed-context'
 python3 kubecube-chart/hack/cube/preflight.py &&
 helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.47.tgz \
   --namespace kubecube-system --reuse-values \
@@ -212,21 +246,34 @@ A member cluster that enables `componentsEnable.cloudshell` runs its own cloud s
 This chart no longer installs HNC. Helm deletes only what it still renders, so an
 upgrade leaves the HNC an earlier release installed **running** — its manager, its
 webhooks and its CRDs — and they keep intercepting writes to every namespace the
-platform owns. Remove them by hand, before or right after the upgrade:
+platform owns. Check the current context, affected tenants and namespace
+owners first. Stop if another workload depends on HNC. Back up the cluster
+and its HNC objects to protected storage. Review and retain a rollback plan.
+Detach both admission hooks while their service still exists, then remove
+the manager and obsolete definitions during a maintenance window.
 
 ```console
-kubectl delete ns hnc-system
+kubectl config current-context
+kubectl get hierarchyconfigurations.hnc.x-k8s.io,hncconfigurations.hnc.x-k8s.io,subnamespaceanchors.hnc.x-k8s.io -A -o yaml > hnc-objects.yaml
+kubectl get mutatingwebhookconfiguration hnc-mutating-webhook-configuration -o yaml > hnc-mutating.yaml
+kubectl get validatingwebhookconfiguration hnc-validating-webhook-configuration -o yaml > hnc-validating.yaml
 kubectl delete mutatingwebhookconfiguration hnc-mutating-webhook-configuration
 kubectl delete validatingwebhookconfiguration hnc-validating-webhook-configuration
+kubectl delete ns hnc-system
 kubectl delete crd hierarchyconfigurations.hnc.x-k8s.io hncconfigurations.hnc.x-k8s.io subnamespaceanchors.hnc.x-k8s.io
 kubectl delete clusterrole hnc-admin-role hnc-manager-role hnc-proxy-role
+kubectl label namespace <managed-test-namespace> kubecube.io/hnc-test=ok --dry-run=server
 ```
+
+Stop on the first failure. Verify namespace writes and ownership using a
+disposable project and compare the result against the backup before closing
+the maintenance window.
 
 Deleting the namespace is not enough on its own: the webhook configurations and
 the CRDs are cluster-scoped, so they outlive it, and a webhook whose service has
 gone blocks every write to a managed namespace when its `failurePolicy` is `Fail`.
 
-Nothing else is asked of you. The platform carries the tenancy itself now:
+The platform now manages tenancy directly.
 
 - warden labels every namespace it can place with `kubecube.io/namespace-owner`
   and its two derived keys, and strips the HNC labels and annotations from those
@@ -292,26 +339,21 @@ in the workspace root — it separates what is established from what is still
 unknown, and says why the difference matters.
 
 ## Uninstalling the Chart
-> **Note**: not found error can be ignored. 
-
-### Before helm uninstall
+First identify the exact target. The installer normally calls its member
+release `kubecube`, while manual examples use `warden`. Use the release
+namespace from the selected context. Stop on permission errors or ambiguity.
 
 ```console
-kubectl delete validatingwebhookconfigurations kubecube-validating-webhook-configuration warden-validating-webhook-configuration kubecube-monitoring-admission
+kubectl config current-context
+helm list -A -o json > releases.json
+python3 hack/plan.py --releases releases.json --context <reviewed-context>
 ```
 
-To uninstall/delete the `kubecube` helm release in namespace `kubecube-system`:
-
-
-### Uninstall KubeCube in control plane
-```console
-helm uninstall kubecube -n kubecube-system
-```
-
-### Uninstall Warden in member cluster
-```console
-helm uninstall warden -n kubecube-system
-```
+This prints commands for matching chart releases and executes none. Back up
+the affected resources first. Identify the release's admission webhooks
+with `kubectl get validatingwebhookconfigurations -o yaml` and remove only
+its hooks before the backend disappears. Run the reviewed uninstall command
+and verify with `helm list -A` in the same context before cleanup.
 
 ### After helm uninstall
 
@@ -363,6 +405,21 @@ a type the chart does not bundle.
 Member clusters run their own `warden` release. Its webhook configuration is
 updated by that release's own `pre-upgrade` hook, so a pivot upgrade does not
 reach it: upgrade every member's `warden` release after the pivot.
+
+Use an inventory collected from each member's `helm list -A`. For example,
+`members.json` can contain `{"member-a":"1.1.42","member-b":"1.1.40"}`.
+Track the chart version separately from appVersion. Supply the extracted
+previous chart for a CRD comparison before upgrading and repeat after
+updating the inventory. A changed specification requires review even if
+the hook returned success.
+
+```console
+python3 hack/plan.py --upgrade -f values/profiles/pivot-full.yaml -f values/envs/vm-local.yaml --previous-crds ../previous/crds --members members.json
+```
+
+Check the webhooks on each cluster and verify admission with a disposable
+server-side dry-run after its upgrade. Run `python3 hack/test_plan.py` for
+offline coverage of roles, TLS, credentials, CA modes and change inventories.
 
 ## AI working environments
 

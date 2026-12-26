@@ -1,16 +1,4 @@
-Thank you for installing {{ .Chart.Name }}.
-Your release is named {{ .Release.Name }}.
-To learn more about KubeCube, visit:
-
-  https://www.kubecube.io
-
-Let's have fun with KubeCube:
-
-Please use 'admin/admin123' to access
-
-     http://{{ .Values.global.nodeIP }}:30080
-
-You should change password after login.
+{{ include "kubecube.operatorNotes" . }}
 
 {{- if and (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.agentenv) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.preview.dns.enabled) "true") }}
 Preview environment domains resolve through the bundled CoreDNS.

@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import subprocess
 import sys
@@ -177,8 +177,8 @@ def check_tool_source_config(config):
         import_file = str(bootstrap.get("importFile") or "").strip()
         if not import_file:
             sys.exit("File tool source requires an importFile.")
-        path = Path(import_file)
-        if path.is_absolute() or ".." in path.parts:
+        path = PurePosixPath(import_file)
+        if path.is_absolute() or PureWindowsPath(import_file).drive or "\\" in import_file or ".." in path.parts:
             sys.exit("File tool source importFile must be a relative path.")
         oci = bootstrap.get("oci") or {}
         digest = oci.get("digest") if isinstance(oci, dict) else None
@@ -196,16 +196,43 @@ def check_tool_source(manifest):
     return check_tool_source_config(config)
 
 
+GUIDE = "For other environments use README.md > Layered deployment."
+
+
+def check_target():
+    expected = os.environ.get("EXPECTED_CUBE_CONTEXT")
+    if not os.environ.get("KUBECONFIG") or not expected:
+        sys.exit("Set KUBECONFIG and EXPECTED_CUBE_CONTEXT to the reviewed Cube target. " + GUIDE)
+    actual = subprocess.check_output(["kubectl", "config", "current-context"], text=True).strip()
+    if actual != expected:
+        sys.exit("Cube context mismatch. " + GUIDE)
+    profile = VALUES / "profiles/pivot-full.yaml"
+    overlay = VALUES / "envs/cube.yaml"
+    if not all(path.is_file() for path in (profile, overlay, CHART)):
+        sys.exit("Missing compatibility package or required values file. " + GUIDE)
+    try:
+        full = yaml.safe_load(profile.read_text(encoding="utf-8"))
+        cube = yaml.safe_load(overlay.read_text(encoding="utf-8"))
+        if (str(full["global"]["componentsEnable"]["agentenv"]).lower() != "true"
+                or str(full["kubecube"]["env"]["wardenRegisterModeEnable"]).lower() != "true"
+                or str(cube["kubecube"]["env"]["wardenRegisterModeEnable"]).lower() != "false"):
+            raise ValueError()
+    except (yaml.YAMLError, KeyError, TypeError, ValueError):
+        sys.exit("Check the pivot-full.yaml and Cube-specific cube.yaml overlays. " + GUIDE)
+    print(f"Context {actual}, kubecube-system/kubecube, overlays {profile.name}, {overlay.name}")
+
+
 def main():
-    if not os.environ.get("KUBECONFIG"):
-        sys.exit("Set KUBECONFIG to the Cube cluster configuration.")
+    check_target()
     releases = helm("list", "--filter", "^kubecube$")
     if len(releases) != 1 or releases[0]["status"] != "deployed":
         sys.exit("Expected a deployed kubecube release in kubecube-system.")
     current = releases[0]
     revision = int(current["revision"])
-    if current["chart"] != CHART.stem or revision < 32:
-        sys.exit("Cube release changed. Review the upgrade against the current revision.")
+    if (current.get("name") != "kubecube" or current.get("namespace") != "kubecube-system"
+            or current["chart"] != CHART.stem or revision < 32):
+        sys.exit("Expected kubecube-1.1.47 revision >= 32 on kubecube-system/kubecube. " + GUIDE)
+    print(f"Current chart {CHART.stem}, revision {revision}")
 
     # Keep the simulated release in memory. Never log rendered values or Secrets.
     release = helm(
