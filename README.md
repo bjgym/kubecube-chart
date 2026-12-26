@@ -239,7 +239,7 @@ helm install warden -n kubecube-system --create-namespace ./kubecube-chart -f ./
 
 A member cluster that enables `componentsEnable.cloudshell` runs its own cloud shell, and that shell fetches the user's kubeconfig from the pivot at `https://<global.nodeIP>:30443`. Set `nodeIP` to the pivot's control-plane node IP and make that NodePort reachable from the member cluster. The pivot's own cloud shell reaches cube through its Service and needs neither.
 
-`cloudshell.image` accepts a full reference. Its empty default uses `global.hub` and `global.images.cloudshell`.
+`cloudshell.image` accepts a full reference. On minimal nodes without a regular /etc/localtime file, set cloudshell.mountHostLocaltime to false to keep the container time zone. Its empty default uses `global.hub` and `global.images.cloudshell`.
 
 ## Upgrading from a release that installed HNC
 

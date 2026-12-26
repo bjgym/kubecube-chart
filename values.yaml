@@ -393,6 +393,8 @@ webconsole:
   jwtSecret: 56F0D8DB90241C6E
 
 cloudshell:
+  # Set false for minimal nodes without a regular /etc/localtime file.
+  mountHostLocaltime: true
   # Optional full image reference. Empty uses global.images.cloudshell.
   image: ""
   replicas: 1
