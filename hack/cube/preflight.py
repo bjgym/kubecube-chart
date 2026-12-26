@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import subprocess
 import sys
+import tarfile
 
 import yaml
 
@@ -20,9 +21,44 @@ CUBE_PLATFORMS = ("linux/amd64",)
 OCI_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
+def kubectl(*args):
+    context = os.environ.get("EXPECTED_CUBE_CONTEXT")
+    pin = ["--context", context] if context else []
+    return subprocess.check_output(["kubectl", *pin, *args], stderr=subprocess.PIPE)
+
+
 def helm(*args):
-    command = ["helm", *args, "--namespace", "kubecube-system", "-o", "json"]
-    return json.loads(subprocess.check_output(command))
+    command = ["helm", *args, "--kube-context", os.environ["EXPECTED_CUBE_CONTEXT"],
+               "--namespace", "kubecube-system", "-o", "json"]
+    try:
+        return json.loads(subprocess.check_output(command, stderr=subprocess.PIPE))
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        # A template error can include a rendered credential or reused value.
+        sys.exit(f"Helm {args[0]} failed. Check release access, the compatibility package "
+                 "and the two overlays. No upgrade was applied. " + GUIDE)
+
+
+def check_helm_support():
+    try:
+        help_text = subprocess.check_output(
+            ["helm", "upgrade", "--help"], text=True, stderr=subprocess.PIPE)
+    except (OSError, subprocess.CalledProcessError):
+        sys.exit("Cannot inspect Helm upgrade options. " + GUIDE)
+    if not all(flag in help_text for flag in ("--dry-run", "--hide-secret", "--atomic")):
+        sys.exit("Use Helm 3 with --dry-run=server, --hide-secret and --atomic support. "
+                 "No dry run was attempted. " + GUIDE)
+
+
+def warn_architecture():
+    # The optional node inventory must not demand broader permissions.
+    try:
+        response = kubectl("get", "nodes", "-o", "jsonpath={.items[*].status.nodeInfo.architecture}")
+        architectures = response.decode().split()
+    except (OSError, subprocess.CalledProcessError, UnicodeError):
+        return
+    if architectures and "amd64" not in architectures:
+        print("Warning: no AMD64 node reported. Registry checks cover linux/amd64 only. "
+              "Confirm scheduling compatibility before any upgrade.", file=sys.stderr)
 
 
 def images(release):
@@ -56,8 +92,19 @@ def check(ref):
         capture_output=True,
     )
     if result.returncode:
-        if b"manifest unknown" in result.stderr.lower():
-            return "manifest unknown"
+        reason = result.stderr.lower()
+        for marker, explanation in (
+            (b"manifest unknown", "manifest unknown"),
+            (b"unauthorized", "registry authentication required"),
+            (b"denied", "registry access denied"),
+            (b"certificate", "registry certificate verification failed"),
+            (b"timeout", "registry timed out"),
+            (b"deadline exceeded", "registry timed out"),
+            (b"no such host", "registry DNS lookup failed"),
+            (b"eof", "registry connection closed before response (EOF)"),
+        ):
+            if marker in reason:
+                return explanation
         return "registry check failed"
     config = json.loads(result.stdout)
     if (config.get("os"), config.get("architecture")) != ("linux", "amd64"):
@@ -90,14 +137,15 @@ def check_agentenv(manifest):
                    and o["roleRef"]["kind"] == "Role" and o["roleRef"]["name"] == user
                    and any(s["kind"] == "User" and s["name"] == user for s in o["subjects"])]
         for namespace in targets:
-            subprocess.run(["kubectl", "get", "namespace", namespace, "-o", "name"], check=True)
+            subprocess.run(["kubectl", "--context", os.environ.get("EXPECTED_CUBE_CONTEXT", ""),
+                            "get", "namespace", namespace, "-o", "name"], check=True)
         print("AgentEnv managed identity OK. Shared namespaces:", ", ".join(targets) or "(none)")
         return
     # Return only a presence flag. Never print credential values.
-    result = subprocess.check_output([
-        "kubectl", "-n", "kubecube-system", "get", "secret", name,
+    result = kubectl(
+        "-n", "kubecube-system", "get", "secret", name,
         "-o", "go-template={{if and .data.CUBE_SERVICE_ACCESS_KEY .data.CUBE_SERVICE_SECRET_KEY}}ok{{end}}",
-    ])
+    )
     if result != b"ok":
         sys.exit(f"AgentEnv service keys are missing or empty in {name}.")
     print("AgentEnv service Secret references and key presence: OK")
@@ -203,13 +251,30 @@ def check_target():
     expected = os.environ.get("EXPECTED_CUBE_CONTEXT")
     if not os.environ.get("KUBECONFIG") or not expected:
         sys.exit("Set KUBECONFIG and EXPECTED_CUBE_CONTEXT to the reviewed Cube target. " + GUIDE)
-    actual = subprocess.check_output(["kubectl", "config", "current-context"], text=True).strip()
+    try:
+        actual = subprocess.check_output(["kubectl", "config", "current-context"], text=True,
+                                         stderr=subprocess.PIPE).strip()
+    except (subprocess.CalledProcessError, OSError):
+        sys.exit("Cannot verify the selected kubeconfig context. " + GUIDE)
+    if os.environ.get("HELM_KUBEAPISERVER") or os.environ.get("HELM_KUBECONTEXT", expected) != expected:
+        sys.exit("Remove conflicting Helm target overrides and verify the Cube context. " + GUIDE)
     if actual != expected:
         sys.exit("Cube context mismatch. " + GUIDE)
     profile = VALUES / "profiles/pivot-full.yaml"
     overlay = VALUES / "envs/cube.yaml"
     if not all(path.is_file() for path in (profile, overlay, CHART)):
         sys.exit("Missing compatibility package or required values file. " + GUIDE)
+    # Check the embedded chart identity even if the file has been renamed.
+    try:
+        with tarfile.open(CHART, mode="r:gz") as archive:
+            metadata = archive.getmember("kubecube/Chart.yaml")
+            if not metadata.isfile() or metadata.size > 1024 * 1024:
+                raise ValueError()
+            packaged = yaml.safe_load(archive.extractfile(metadata))
+            if packaged["name"] != "kubecube" or packaged["version"] != "1.1.47":
+                raise ValueError()
+    except (OSError, tarfile.TarError, EOFError, KeyError, ValueError, TypeError, yaml.YAMLError):
+        sys.exit("Expected the kubecube 1.1.47 compatibility package. " + GUIDE)
     try:
         full = yaml.safe_load(profile.read_text(encoding="utf-8"))
         cube = yaml.safe_load(overlay.read_text(encoding="utf-8"))
@@ -225,14 +290,20 @@ def check_target():
 def main():
     check_target()
     releases = helm("list", "--filter", "^kubecube$")
-    if len(releases) != 1 or releases[0]["status"] != "deployed":
-        sys.exit("Expected a deployed kubecube release in kubecube-system.")
+    if (not isinstance(releases, list) or len(releases) != 1
+            or not isinstance(releases[0], dict) or releases[0].get("status") != "deployed"):
+        sys.exit("Expected a deployed kubecube release in kubecube-system. " + GUIDE)
     current = releases[0]
-    revision = int(current["revision"])
     if (current.get("name") != "kubecube" or current.get("namespace") != "kubecube-system"
-            or current["chart"] != CHART.stem or revision < 32):
-        sys.exit("Expected kubecube-1.1.47 revision >= 32 on kubecube-system/kubecube. " + GUIDE)
+            or current.get("chart") != CHART.stem):
+        sys.exit("Expected kubecube-1.1.47 on kubecube-system/kubecube. " + GUIDE)
+    raw_revision = str(current.get("revision", ""))
+    if not raw_revision.isdecimal() or int(raw_revision) < 32:
+        sys.exit("Expected kubecube-1.1.47 revision >= 32. " + GUIDE)
+    revision = int(raw_revision)
     print(f"Current chart {CHART.stem}, revision {revision}")
+    check_helm_support()
+    warn_architecture()
 
     # Keep the simulated release in memory. Never log rendered values or Secrets.
     release = helm(
@@ -241,11 +312,18 @@ def main():
         "-f", str(VALUES / "envs/cube.yaml"),
         "--atomic", "--timeout", "20m", "--dry-run=server", "--hide-secret",
     )
+    if (not isinstance(release, dict) or release.get("version") != revision + 1
+            or release.get("name") != "kubecube" or release.get("namespace") != "kubecube-system"
+            or not release.get("manifest")):
+        sys.exit("Unexpected dry-run release, namespace or revision. " + GUIDE)
     refs = sorted(set(images(release)))
-    if not refs or release["version"] != revision + 1:
-        sys.exit("Unexpected dry-run result. Check the Cube release.")
-    check_agentenv(release["manifest"])
-    tool_source = check_tool_source(release["manifest"])
+    if not refs:
+        sys.exit("No images found in the dry run. " + GUIDE)
+    try:
+        check_agentenv(release["manifest"])
+        tool_source = check_tool_source(release["manifest"])
+    except SystemExit as error:
+        sys.exit(f"{error.code} {GUIDE}")
     if tool_source:
         print(f"Tool source bootstrap: {tool_source}")
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -253,8 +331,13 @@ def main():
     for ref, err in errors:
         print(ref, err, file=sys.stderr)
     print(f"linux/amd64: {len(refs) - len(errors)}/{len(refs)}")
+    if errors:
+        print("Resolve image access or compatibility before upgrading. " + GUIDE, file=sys.stderr)
     return int(bool(errors))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, subprocess.CalledProcessError, KeyError, ValueError, TypeError, yaml.YAMLError):
+        sys.exit("Unable to verify the release. Check kubectl, Skopeo, access and the overlay files. " + GUIDE)

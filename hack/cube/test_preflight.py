@@ -1,5 +1,10 @@
 """Offline regression checks for the shared runtime service identity."""
 
+import io
+import os
+from pathlib import Path
+import tarfile
+import tempfile
 import json
 import subprocess
 import unittest
@@ -8,6 +13,111 @@ from unittest.mock import patch
 import yaml
 
 import preflight
+
+
+@patch.dict(os.environ, {"KUBECONFIG": "test", "EXPECTED_CUBE_CONTEXT": "reviewed",
+                         "HELM_KUBECONTEXT": "reviewed", "HELM_KUBEAPISERVER": ""})
+class CompatibilityGuardTest(unittest.TestCase):
+    @patch.object(subprocess, "check_output", return_value="reviewed")
+    def test_packaged_identity_and_overlay(self, _):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            wrong = root / "kubecube-1.1.47.tgz"
+            info = tarfile.TarInfo("kubecube/Chart.yaml")
+            data = b"name: kubecube\nversion: 1.1.46\n"
+            info.size = len(data)
+            with tarfile.open(wrong, "w:gz") as archive:
+                archive.addfile(info, io.BytesIO(data))
+            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.47.*Layered"):
+                preflight.main()
+            with patch.object(preflight, "VALUES", root):
+                for folder in ["profiles", "envs"]:
+                    (root / folder).mkdir()
+                (root / "profiles/pivot-full.yaml").write_text("{}", encoding="utf-8")
+                (root / "envs/cube.yaml").write_text("{}", encoding="utf-8")
+                with self.assertRaisesRegex(SystemExit, "overlays.*Layered"):
+                    preflight.main()
+
+    @patch.object(subprocess, "check_output", return_value="reviewed")
+    def test_conflicting_helm_target(self, _):
+        for key in ["HELM_KUBECONTEXT", "HELM_KUBEAPISERVER"]:
+            with patch.dict(os.environ, {key: "other"}), self.assertRaisesRegex(SystemExit, "target.*Layered"):
+                preflight.main()
+
+    @patch.object(subprocess, "check_output", return_value="reviewed")
+    @patch.object(preflight, "helm")
+    def test_release_guard(self, helm, _):
+        release = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
+                   "chart": "kubecube-1.1.47", "revision": "32"}
+        for change in [{"status": "failed"}, {"namespace": "other"}, {"name": "other"},
+                       {"revision": "bad"}, {"revision": 31}, {"chart": "kubecube-1.1.46"}]:
+            helm.return_value = [{**release, **change}]
+            with self.assertRaisesRegex(SystemExit, "Layered"):
+                preflight.main()
+            self.assertEqual(helm.call_count, 1)
+            helm.reset_mock()
+        helm.return_value = [release]
+        with self.assertRaisesRegex(SystemExit, "hide-secret"):
+            preflight.main()
+        self.assertEqual(helm.call_count, 1)
+
+    @patch.object(subprocess, "check_output")
+    def test_dry_run_and_pinned_context(self, output):
+        release = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
+                   "chart": "kubecube-1.1.47", "revision": 32}
+        output.side_effect = ["reviewed", json.dumps([release]), "--atomic --dry-run --hide-secret",
+                              b"arm64", json.dumps({**release, "version": 32, "manifest": "sensitive"})]
+        with self.assertRaisesRegex(SystemExit, "dry-run.*Layered"), patch("sys.stderr", new_callable=io.StringIO) as err:
+            preflight.main()
+        self.assertIn("AMD64", err.getvalue())
+        command = output.call_args[0][0]
+        self.assertIn("--hide-secret", command)
+        self.assertIn("--dry-run=server", command)
+        self.assertIn("--reuse-values", command)
+        self.assertEqual(command[command.index("--kube-context")+1], "reviewed")
+        self.assertIn("pivot-full.yaml", command[command.index("-f")+1])
+        self.assertIn("cube.yaml", command[command.index("-f")+3])
+
+    @patch.object(subprocess, "run")
+    def test_image_failure_is_actionable_and_sanitized(self, run):
+        run.return_value = subprocess.CompletedProcess(
+            ["skopeo"], 1, stderr=b"unauthorized: sensitive")
+        self.assertEqual(preflight.check("registry.example.invalid/cube:1"), "registry authentication required")
+        command = run.call_args[0][0]
+        self.assertEqual(command[command.index("--override-arch") + 1], "amd64")
+        self.assertIn("inspect", command)
+        run.return_value.stderr = b"Error connecting to registry: EOF"
+        self.assertIn("EOF", preflight.check("registry.example.invalid/cube:1"))
+
+    @patch.object(preflight, "check", return_value=None)
+    @patch.object(preflight, "check_agentenv")
+    @patch.object(preflight, "warn_architecture")
+    @patch.object(preflight, "check_helm_support")
+    @patch.object(preflight, "check_target")
+    @patch.object(preflight, "helm")
+    def test_only_successful_checks_allow_continuation(self, helm, _target, _support, _nodes, identity, check):
+        current = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
+                   "chart": "kubecube-1.1.47", "revision": "32"}
+        manifest = yaml.safe_dump({"kind": "Deployment", "spec": {"template": {"spec": {
+            "containers": [{"image": "example.invalid/test:v1"}],
+        }}}})
+        simulated = {**current, "version": 33, "manifest": manifest}
+        for problem, result in [(None, 0), ("registry connection closed before response (EOF)", 1)]:
+            helm.side_effect = [[current], simulated]
+            check.return_value = problem
+            with patch("sys.stderr", new_callable=io.StringIO) as err:
+                self.assertEqual(preflight.main(), result)
+                if result:
+                    self.assertIn("Layered", err.getvalue())
+            identity.assert_called_with(manifest)
+            check.assert_called_with("example.invalid/test:v1")
+
+    @patch.object(subprocess, "check_output", side_effect=subprocess.CalledProcessError(1, ["helm"], stderr=b"sensitive"))
+    def test_helm_error_omits_output(self, _):
+        with self.assertRaises(SystemExit) as error:
+            preflight.helm("upgrade")
+        self.assertNotIn("sensitive", str(error.exception))
+        self.assertIn("Layered", str(error.exception))
 
 
 def render(chart, *options, managed=True):

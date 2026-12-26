@@ -135,7 +135,13 @@ verifying the new identity and closing the rollback window, revoke the old key
 and retire those resources, including the original Role. Removing a namespace from
 Helm does not revoke separate manual grants.
 
-From the repository root, run the following with Python 3, PyYAML, Helm 3, kubectl and Skopeo installed.
+From the workspace root, run the following with Python 3, PyYAML, kubectl,
+Skopeo and Helm 3 supporting `--dry-run=server`, `--atomic` and `--hide-secret`.
+Verify the context independently and clear conflicting Helm target overrides.
+Keep the same reviewed kubeconfig, chart and overlay files throughout the run.
+If the preflight reports a mismatch, stop and use [Layered deployment](#layered-deployment)
+for other environments. A registry result for linux/amd64 says nothing about
+scheduling on ARM-only nodes.
 The preflight verifies the chart and revision, service identity references,
 target namespaces and Linux AMD64 images from a server-side dry run.
 Verify key validity and authorization by creating a shared test runtime, waiting
@@ -147,7 +153,7 @@ export KUBECONFIG="$HOME/.kube/config.cube"
 export EXPECTED_CUBE_CONTEXT='replace-with-independently-reviewed-context'
 python3 kubecube-chart/hack/cube/preflight.py &&
 helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.47.tgz \
-  --namespace kubecube-system --reuse-values \
+  --namespace kubecube-system --kube-context "$EXPECTED_CUBE_CONTEXT" --reuse-values \
   -f kubecube-chart/values/profiles/pivot-full.yaml \
   -f kubecube-chart/values/envs/cube.yaml \
   --atomic --timeout 20m
