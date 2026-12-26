@@ -1,6 +1,8 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.54 updates the Parallels ARM64 console to keep both endpoints
+  of a policy port range visible on narrow screens.
 - Chart 1.1.53 pins the compact network policy console on the Parallels
   ARM64 test pivot. The network management backend remains unchanged.
 - Chart 1.1.52 adds a Parallels ARM64 environment overlay for the tested
