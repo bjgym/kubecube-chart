@@ -584,10 +584,11 @@ namespaced roles, quotas, limits and isolation policies. Configure the Pod Proxy
 source ranges before provisioning an environment.
 
 In this mode, `agentenv.local.aiSourceNamespaces` lists additional workspaces
-where callers may request AI environments. The default list is empty. To enable
-the `mesh-runtime` project workspace, set `aiSourceNamespaces: [mesh-runtime]`
-under `agentenv.local` in the Cube overlay before running preflight and
-upgrading. The backend reads this list from
+where callers may request AI environments. The chart default is empty. The
+Cube overlay adds `mesh-runtime` alongside the local `agentenv-workloads`
+workspace. Keep the full list of additional sources in the overlay because
+it replaces the previously configured list even with `--reuse-values`.
+The backend reads this list from
 `AGENTENV_AI_SOURCE_NAMESPACES`, checks the caller's original workspace, and
 records it with the lease for an exclusive pool namespace. This setting grants
 no RBAC and leaves `agentenv.cubeServiceAccount.sharedNamespaces` unchanged.

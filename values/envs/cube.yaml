@@ -56,7 +56,8 @@ agentenv:
   local:
     aiPoolWithManagedIdentity: true
     # Additional AI sources use the same dedicated pool and retain source RBAC checks.
-    aiSourceNamespaces: []
+    aiSourceNamespaces:
+      - mesh-runtime
   cubeServiceAccount:
     create: true
     existingSecret: ""

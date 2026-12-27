@@ -227,6 +227,18 @@ class NetworkProfileTest(unittest.TestCase):
 
 
 class AgentEnvTest(unittest.TestCase):
+    def test_cube_overlay_preserves_ai_sources_on_upgrade(self):
+        defaults = yaml.safe_load((preflight.VALUES.parent / "values.yaml").read_text())
+        self.assertEqual(defaults["agentenv"]["local"]["aiSourceNamespaces"], [])
+        for chart in (preflight.CHART, preflight.VALUES.parent):
+            with self.subTest(chart=chart):
+                manifest = render(chart)
+                deploy, = [doc for doc in yaml.safe_load_all(manifest) if doc and doc["kind"] == "Deployment"]
+                env = deploy["spec"]["template"]["spec"]["containers"][0]["env"]
+                for key, value in (("AGENTENV_LOCAL_NAMESPACE", "agentenv-workloads"),
+                                   ("AGENTENV_AI_SOURCE_NAMESPACES", "mesh-runtime")):
+                    self.assertEqual([item.get("value") for item in env if item["name"] == key], [value])
+
     def test_ai_pool_sources(self):
         for chart in (preflight.CHART, preflight.VALUES.parent):
             with self.subTest(chart=chart):
@@ -244,6 +256,8 @@ class AgentEnvTest(unittest.TestCase):
                 with patch.object(subprocess, "run") as get_namespace:
                     with self.assertRaisesRegex(SystemExit, "AGENTENV_AI_SOURCE_NAMESPACES"):
                         preflight.check_agentenv(manifest)
+                    with self.assertRaisesRegex(SystemExit, "AGENTENV_AI_SOURCE_NAMESPACES"):
+                        preflight.check_agentenv(empty)
                     get_namespace.assert_not_called()
                     with patch.object(Path, "read_text", return_value='{"agentenv":{"local":{"aiSourceNamespaces":["mesh-runtime","project-b"]}}}'):
                         with self.assertRaisesRegex(SystemExit, "AGENTENV_AI_SOURCE_NAMESPACES"):
