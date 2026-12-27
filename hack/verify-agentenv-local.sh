@@ -637,13 +637,35 @@ if failures:
 print('agentenv local mode: local, legacy, off, disabled, upgrade and package renders passed')
 PY
 
+# Console and resource sessions use separate upstreams and credentials.
+check_mcp_route() {
+  if ! awk -v path="$2" -v upstream="$3" '
+    $1 == "location" && $2 == "=" && $3 == path { routes++; inside = 1 }
+    inside && $1 == "proxy_pass" && $2 == upstream ";" { matches++ }
+    $1 == "}" { inside = 0 }
+    END { exit !(routes == 1 && matches == 1) }
+  ' "$1"; then
+    echo "Expected one exact route for $2 to $3 in $1" >&2
+    exit 1
+  fi
+}
+
 # Two pool egress policies and a single corresponding ingress policy.
 flags="global.componentsEnable.agentenv=true,global.componentsEnable.mcp=true,agentenv.local.enabled=true,agentenv.cubeServiceAccount.create=false"
 render "$workdir/ai.yaml" --set "$flags"
+check_mcp_route "$workdir/ai.yaml" /mcp/platform https://cube
+check_mcp_route "$workdir/ai.yaml" /mcp http://kubecube-mcp
 grep -q 'http://kubecube-mcp.kubecube-system.svc.cluster.local:8090/mcp' "$workdir/ai.yaml"
 test "$(grep -c 'agentenv.kubecube.io/platform-mcp:' "$workdir/ai.yaml")" = 3
 for override in global.componentsEnable.mcp=false agentenv.local.enabled=false agentenv.mcpURL=https://example.org/mcp global.componentsEnable.agentenv=false; do
   render "$workdir/ai-off.yaml" --set "$flags,$override"
+  if [[ "$override" == global.componentsEnable.mcp=false ]]; then
+    check_mcp_route "$workdir/ai-off.yaml" /mcp/platform https://cube
+    if grep -Fq 'location = /mcp {' "$workdir/ai-off.yaml"; then
+      echo "Unexpected resource MCP route with $override" >&2
+      exit 1
+    fi
+  fi
   if grep -q 'agentenv.kubecube.io/platform-mcp:' "$workdir/ai-off.yaml"; then
     echo "Unexpected local MCP policy with $override" >&2
     exit 1
