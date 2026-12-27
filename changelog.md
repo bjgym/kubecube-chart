@@ -1,6 +1,10 @@
 # v1.8.3
 
 ## Feature
+- Cube compatibility package 1.1.49-cube.3 updates Cube and MCP so tenant
+  and project sessions can discover their scope and list selected resources
+  within the caller's permissions. It retains the frontend, AgentEnv server,
+  tool exporter and runtime images from revision 63.
 - Chart 1.1.59 compares protocol grants for each external peer together so
   allowing all protocols after a policy deletion no longer warns of a loss
   of TCP access on the Parallels ARM64 test pivot.

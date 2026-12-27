@@ -119,7 +119,7 @@ spec:
       {{- end }}
       initContainers:
         - name: export-tool-source
-          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenv "override" .Values.agentenv.image "root" .) | quote }}
+          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenv "override" (default .Values.agentenv.image .Values.agentenv.toolsInitImage) "root" .) | quote }}
           imagePullPolicy: IfNotPresent
           command: ["/agentenv", "--export-tool-source"]
           securityContext:

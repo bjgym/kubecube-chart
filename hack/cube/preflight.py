@@ -14,9 +14,10 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 VALUES = HERE.parents[1] / "values"
-VERSION = "1.1.49-cube.2"
+VERSION = "1.1.49-cube.3"
 CHART = HERE / f"kubecube-{VERSION}.tgz"
-SOURCE_CHARTS = ("kubecube-1.1.48", "kubecube-1.1.49-cube.1", CHART.stem)
+SOURCE_CHARTS = ("kubecube-1.1.48", "kubecube-1.1.49-cube.1", "kubecube-1.1.49-cube.2",
+                 "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0", CHART.stem)
 MANAGED_SECRET = "agentenv-orchestrator-keys"
 SUPPORTED_PLATFORMS = ("linux/amd64", "linux/arm64")
 CUBE_PLATFORMS = ("linux/amd64",)

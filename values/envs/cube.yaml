@@ -3,8 +3,8 @@
 # dependency images and preserves monitoring, logging, and the access mode.
 global:
   images:
-    frontend: docker-hub.gitee.work/gitee-test/frontend:main-a7f5461e6b@sha256:01f5812fa93da5e5bbd7352439fbb7631aac4fb446fdc2a2f80c5bd0e9d0a167
-    kubecube: docker-hub.gitee.work/gitee-test/cube:main-3778165f3@sha256:c966754a86ddbeaf411b6b213faebc8ecd54066cb855c40bea700b0caa78c63d
+    frontend: docker-hub.gitee.work/gitee-test/frontend:main-b9b59be486@sha256:a3cadbed82b7df5a728cb5a76660d3f4c6a245e4591061a71747ba1153532e94
+    kubecube: docker-hub.gitee.work/gitee-test/cube:main-830d75e71@sha256:b2195c9b0ef381c246084bed5deae6f87838693c53a08e96bb6fa26074f6bf94
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
@@ -12,12 +12,12 @@ global:
     webconsole: webconsole:v1.3.0
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.1
-    mcp: docker-hub.gitee.work/gitee-test/mcp:main-3778165f3@sha256:78b0108c5bf98e4c39a13ef99998210206018241f414874c98decf8af6700a18
-    agentenv: docker-hub.gitee.work/gitee-test/agentenv:main-dbcff623a@sha256:d272ecfc907cf459888f0de0acfc36ba769349a44995c18eb36b9b883ff7b6a7
-    envd: agentenv-envd:cube-cb-1ef21467-amd64
+    mcp: docker-hub.gitee.work/gitee-test/mcp:main-830d75e71@sha256:41a3815d3c80e081d59307aee816b45b3106936657429962074a28362bb7fce9
+    agentenv: docker-hub.gitee.work/gitee-test/agentenv:main-d9bf7b0894-wp5@sha256:15b13b23a478d2dc988f7e278185cd5bbfe798960349967189b3d73fab360e37
+    envd: agentenv-envd:cr-a656f3a1-amd64
     agentenvBrowser: agentenv-browser:v0.1.0
-    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:cube-cb-1ef21467-amd64
-    agentenvRuntimeWork: agentenv-runtime-work:cube-cb-1ef21467-amd64
+    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:cr-a656f3a1-amd64
+    agentenvRuntimeWork: agentenv-runtime-work:cr-a656f3a1-amd64
     agentenvRuntimeCodeBrowser: agentenv-runtime-code-browser:cube-cb-1ef21467-amd64
     agentenvPostgres: postgres:16-alpine
     agentenvCoreDNS: coredns:v1.11.1
@@ -50,7 +50,8 @@ frontend:
   image: ""
 agentenv:
   image: ""
-  toolsInitImage: ""
+  # Keep the tool exporter independent of the AgentEnv server rollout.
+  toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:main-dbcff623a@sha256:d272ecfc907cf459888f0de0acfc36ba769349a44995c18eb36b9b883ff7b6a7
   toolsRuntimeImage: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.5
   local:
     aiPoolWithManagedIdentity: true

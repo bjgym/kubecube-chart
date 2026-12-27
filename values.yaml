@@ -570,6 +570,8 @@ mcp:
 # global.componentsEnable.kubecube and global.componentsEnable.agentenv are "true".
 agentenv:
   image: ""
+  # Optional tool exporter image. Defaults to the AgentEnv server image.
+  toolsInitImage: ""
   replicaCount: 1
   cubeURL: ""
   cubeCASecret: cube-tls-secret

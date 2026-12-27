@@ -70,6 +70,13 @@
  apiVersion: rbac.authorization.k8s.io/v1
 --- a/templates/agentenv/tool-source.yaml
 +++ b/templates/agentenv/tool-source.yaml
+@@ -106,5 +106,5 @@
+       initContainers:
+         - name: export-tool-source
+-          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenv "override" .Values.agentenv.image "root" .) | quote }}
++          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenv "override" .Values.agentenv.toolsInitImage "root" .) | quote }}
+           imagePullPolicy: IfNotPresent
+           command: ["/agentenv", "--export-tool-source"]
 @@ -124,5 +124,5 @@
        containers:
          - name: agentenv-tools
