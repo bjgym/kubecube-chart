@@ -22,13 +22,13 @@ class CompatibilityGuardTest(unittest.TestCase):
     def test_packaged_identity_and_overlay(self, _):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            wrong = root / "kubecube-1.1.49-cube.5.tgz"
+            wrong = root / "kubecube-1.1.49-cube.6.tgz"
             info = tarfile.TarInfo("kubecube/Chart.yaml")
-            data = b"name: kubecube\nversion: 1.1.49-cube.4\n"
+            data = b"name: kubecube\nversion: 1.1.49-cube.5\n"
             info.size = len(data)
             with tarfile.open(wrong, "w:gz") as archive:
                 archive.addfile(info, io.BytesIO(data))
-            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.5.*Layered"):
+            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.6.*Layered"):
                 preflight.main()
             with patch.object(preflight, "VALUES", root):
                 for folder in ["profiles", "envs"]:
@@ -60,7 +60,8 @@ class CompatibilityGuardTest(unittest.TestCase):
         for chart in ("kubecube-1.1.48", "kubecube-1.1.49-cube.1", "kubecube-1.1.49-cube.2",
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0",
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65",
-                      "kubecube-1.1.49-cube.3", "kubecube-1.1.49-cube.4", "kubecube-1.1.49-cube.5"):
+                      "kubecube-1.1.49-cube.3", "kubecube-1.1.49-cube.4", "kubecube-1.1.49-cube.5",
+                      "kubecube-1.1.49-cube.6"):
             with self.subTest(chart=chart):
                 helm.return_value = [{**release, "chart": chart}]
                 with self.assertRaisesRegex(SystemExit, "hide-secret"):
@@ -78,7 +79,7 @@ class CompatibilityGuardTest(unittest.TestCase):
             preflight.main()
         self.assertIn("AMD64", err.getvalue())
         command = output.call_args[0][0]
-        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.5.tgz")
+        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.6.tgz")
         self.assertIn("--hide-secret", command)
         self.assertIn("--dry-run=server", command)
         self.assertIn("--reuse-values", command)
@@ -272,35 +273,20 @@ class AgentEnvTest(unittest.TestCase):
             self.assertIn("aiSourceNamespaces", error.exception.stderr)
 
     def test_cube_preserves_other_templates(self):
-        previous = preflight.HERE / "kubecube-1.1.49-cube.4.tgz"
+        previous = preflight.HERE / "kubecube-1.1.49-cube.5.tgz"
         images = yaml.safe_load((preflight.VALUES / "envs/cube.yaml").read_text())["global"]["images"]
         with tarfile.open(previous) as old, tarfile.open(preflight.CHART) as current:
             self.assertEqual(old.getnames(), current.getnames())
             for path in old.getnames():
                 expected = old.extractfile(path).read()
                 if path == "kubecube/Chart.yaml":
-                    expected = expected.replace(b"version: 1.1.49-cube.4", b"version: 1.1.49-cube.5")
+                    expected = expected.replace(b"version: 1.1.49-cube.5", b"version: 1.1.49-cube.6")
                 elif path == "kubecube/templates/cube-image-pins.yaml":
-                    # Leave the tool exporter pin intact even though it uses the same repository.
-                    for key in ("frontend", "agentenv"):
-                        marker = f'.Values.{key}.image "root" .)) "'.encode()
-                        self.assertEqual(expected.count(marker), 1)
-                        start = expected.index(marker) + len(marker)
-                        end = expected.index(b'"', start)
-                        expected = expected[:start] + images[key].encode() + expected[end:]
-                elif path == "kubecube/templates/_helpers.tpl":
-                    main = (preflight.VALUES.parent / "templates/_helpers.tpl").read_text()
-                    start = main.index("{{/*\nAdditional caller-authorized workspaces")
-                    anchor = "{{/*\nThe namespaced Role rules the local"
-                    end = main.index(anchor, start)
-                    expected = expected.replace(anchor.encode(), (main[start:end] + anchor).encode())
-                elif path == "kubecube/templates/agentenv/deployment.yaml":
-                    flag = b'            - name: AGENTENV_AI_LOCAL_POOL\n              value: "true"\n'
-                    source = (b'            {{- with (include "kubecube.agentenvAISourceNamespaces" .) }}\n'
-                              b'            - name: AGENTENV_AI_SOURCE_NAMESPACES\n'
-                              b'              value: {{ . | quote }}\n'
-                              b'            {{- end }}\n')
-                    expected = expected.replace(flag, flag + source)
+                    marker = b'.Values.global.images.kubecube "override" "" "root" .)) "'
+                    self.assertEqual(expected.count(marker), 1)
+                    start = expected.index(marker) + len(marker)
+                    end = expected.index(b'"', start)
+                    expected = expected[:start] + images["kubecube"].encode() + expected[end:]
                 self.assertTrue(expected == current.extractfile(path).read(), path)
 
     def test_external_secret(self):

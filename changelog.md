@@ -1,5 +1,9 @@
 # v1.8.3
 
+## Fix
+- Cube compatibility package 1.1.49-cube.6 updates only the Cube image to
+  exclude Secrets from resource group counts, matching the member list.
+
 ## Feature
 - Chart 1.1.60 and Cube compatibility package 1.1.49-cube.5 support additional
   source workspaces for the managed AI pool via `agentenv.local.aiSourceNamespaces`.
