@@ -4,7 +4,7 @@
 global:
   images:
     frontend: docker-hub.gitee.work/gitee-test/frontend:main-a7f5461e6b@sha256:01f5812fa93da5e5bbd7352439fbb7631aac4fb446fdc2a2f80c5bd0e9d0a167
-    kubecube: docker-hub.gitee.work/gitee-test/cube:main-1adc6a27b@sha256:57425e28ba00c85c2f4a5287242ac69e95863e33c5c85a44953a9a97a7846dc1
+    kubecube: docker-hub.gitee.work/gitee-test/cube:main-3778165f3@sha256:c966754a86ddbeaf411b6b213faebc8ecd54066cb855c40bea700b0caa78c63d
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
@@ -12,7 +12,7 @@ global:
     webconsole: webconsole:v1.3.0
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.1
-    mcp: docker-hub.gitee.work/gitee-test/mcp:main-1adc6a27b@sha256:03317e8e851a956dfc537bb991beffc0108312514136a0c035673e3fc1f297e4
+    mcp: docker-hub.gitee.work/gitee-test/mcp:main-3778165f3@sha256:78b0108c5bf98e4c39a13ef99998210206018241f414874c98decf8af6700a18
     agentenv: docker-hub.gitee.work/gitee-test/agentenv:main-dbcff623a@sha256:d272ecfc907cf459888f0de0acfc36ba769349a44995c18eb36b9b883ff7b6a7
     envd: agentenv-envd:cube-cb-1ef21467-amd64
     agentenvBrowser: agentenv-browser:v0.1.0

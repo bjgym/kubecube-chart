@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Feature
+- Cube compatibility package 1.1.49-cube.2 pins Cube and MCP images that
+  respect the session scope when discovering resource groups. Upgrade the
+  Cube pivot with the matching `values/envs/cube.yaml` overlay.
 - Chart 1.1.54 updates the Parallels ARM64 console to keep both endpoints
   of a policy port range visible on narrow screens.
 - Chart 1.1.53 pins the compact network policy console on the Parallels

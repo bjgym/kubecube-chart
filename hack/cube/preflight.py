@@ -14,7 +14,9 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 VALUES = HERE.parents[1] / "values"
-CHART = HERE / "kubecube-1.1.49-cube.1.tgz"
+VERSION = "1.1.49-cube.2"
+CHART = HERE / f"kubecube-{VERSION}.tgz"
+SOURCE_CHARTS = ("kubecube-1.1.48", "kubecube-1.1.49-cube.1", CHART.stem)
 MANAGED_SECRET = "agentenv-orchestrator-keys"
 SUPPORTED_PLATFORMS = ("linux/amd64", "linux/arm64")
 CUBE_PLATFORMS = ("linux/amd64",)
@@ -276,10 +278,10 @@ def check_target():
             if not metadata.isfile() or metadata.size > 1024 * 1024:
                 raise ValueError()
             packaged = yaml.safe_load(archive.extractfile(metadata))
-            if packaged["name"] != "kubecube" or packaged["version"] != "1.1.49-cube.1":
+            if packaged["name"] != "kubecube" or packaged["version"] != VERSION:
                 raise ValueError()
     except (OSError, tarfile.TarError, EOFError, KeyError, ValueError, TypeError, yaml.YAMLError):
-        sys.exit("Expected the kubecube 1.1.49-cube.1 compatibility package. " + GUIDE)
+        sys.exit(f"Expected the kubecube {VERSION} compatibility package. " + GUIDE)
     try:
         full = yaml.safe_load(profile.read_text(encoding="utf-8"))
         cube = yaml.safe_load(overlay.read_text(encoding="utf-8"))
@@ -300,8 +302,8 @@ def main():
         sys.exit("Expected a deployed kubecube release in kubecube-system. " + GUIDE)
     current = releases[0]
     if (current.get("name") != "kubecube" or current.get("namespace") != "kubecube-system"
-            or current.get("chart") not in {"kubecube-1.1.48", CHART.stem}):
-        sys.exit(f"Expected kubecube-1.1.48 or {CHART.stem} on kubecube-system/kubecube. " + GUIDE)
+            or current.get("chart") not in SOURCE_CHARTS):
+        sys.exit(f"Expected one of {', '.join(SOURCE_CHARTS)} on kubecube-system/kubecube. " + GUIDE)
     raw_revision = str(current.get("revision", ""))
     if not raw_revision.isdecimal() or int(raw_revision) < 59:
         sys.exit("Expected Cube revision >= 59. " + GUIDE)

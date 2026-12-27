@@ -22,13 +22,13 @@ class CompatibilityGuardTest(unittest.TestCase):
     def test_packaged_identity_and_overlay(self, _):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            wrong = root / "kubecube-1.1.49-cube.1.tgz"
+            wrong = root / "kubecube-1.1.49-cube.2.tgz"
             info = tarfile.TarInfo("kubecube/Chart.yaml")
-            data = b"name: kubecube\nversion: 1.1.46\n"
+            data = b"name: kubecube\nversion: 1.1.49-cube.1\n"
             info.size = len(data)
             with tarfile.open(wrong, "w:gz") as archive:
                 archive.addfile(info, io.BytesIO(data))
-            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.1.*Layered"):
+            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.2.*Layered"):
                 preflight.main()
             with patch.object(preflight, "VALUES", root):
                 for folder in ["profiles", "envs"]:
@@ -56,10 +56,13 @@ class CompatibilityGuardTest(unittest.TestCase):
                 preflight.main()
             self.assertEqual(helm.call_count, 1)
             helm.reset_mock()
-        helm.return_value = [{**release, "chart": "kubecube-1.1.48"}]
-        with self.assertRaisesRegex(SystemExit, "hide-secret"):
-            preflight.main()
-        self.assertEqual(helm.call_count, 1)
+        for chart in ("kubecube-1.1.48", "kubecube-1.1.49-cube.1", "kubecube-1.1.49-cube.2"):
+            with self.subTest(chart=chart):
+                helm.return_value = [{**release, "chart": chart}]
+                with self.assertRaisesRegex(SystemExit, "hide-secret"):
+                    preflight.main()
+                self.assertEqual(helm.call_count, 1)
+                helm.reset_mock()
 
     @patch.object(subprocess, "check_output")
     def test_dry_run_and_pinned_context(self, output):
@@ -71,6 +74,7 @@ class CompatibilityGuardTest(unittest.TestCase):
             preflight.main()
         self.assertIn("AMD64", err.getvalue())
         command = output.call_args[0][0]
+        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.2.tgz")
         self.assertIn("--hide-secret", command)
         self.assertIn("--dry-run=server", command)
         self.assertIn("--reuse-values", command)
@@ -98,11 +102,11 @@ class CompatibilityGuardTest(unittest.TestCase):
     @patch.object(preflight, "helm")
     def test_only_successful_checks_allow_continuation(self, helm, _target, _support, _nodes, identity, check):
         current = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
-                   "chart": "kubecube-1.1.49-cube.1", "revision": "59"}
+                   "chart": "kubecube-1.1.49-cube.1", "revision": "60"}
         manifest = yaml.safe_dump({"kind": "Deployment", "spec": {"template": {"spec": {
             "containers": [{"image": "example.invalid/test:v1"}],
         }}}})
-        simulated = {**current, "version": 60, "manifest": manifest}
+        simulated = {**current, "version": 61, "manifest": manifest}
         for problem, result in [(None, 0), ("registry connection closed before response (EOF)", 1)]:
             helm.side_effect = [[current], simulated]
             check.return_value = problem
