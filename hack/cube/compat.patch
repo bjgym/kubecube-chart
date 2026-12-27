@@ -1,3 +1,33 @@
+--- a/templates/_helpers.tpl
++++ b/templates/_helpers.tpl
+@@ -425,2 +425,27 @@
+ {{- join "," $out -}}
++{{- end -}}
++
++{{/*
++Additional caller-authorized workspaces for the managed AI pool. These are
++source namespaces only and never change ServiceAccount grants or placement.
++*/}}
++{{- define "kubecube.agentenvAISourceNamespaces" -}}
++{{- $raw := dig "aiSourceNamespaces" (list) .Values.agentenv.local -}}
++{{- if not (kindIs "slice" $raw) -}}
++{{- fail "agentenv.local.aiSourceNamespaces must be a list of namespace names" -}}
++{{- end -}}
++{{- $source := include "kubecube.agentenvLocalNamespace" . -}}
++{{- $release := include "kubecube.namespace" . -}}
++{{- $pool := splitList "," (include "kubecube.agentenvLocalNamespacePool" .) -}}
++{{- $seen := dict -}}
++{{- range $name := $raw -}}
++{{- if or (not (kindIs "string" $name)) (not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $name)) -}}
++{{- fail (printf "agentenv.local.aiSourceNamespaces contains an invalid namespace %v" $name) -}}
++{{- end -}}
++{{- if or (eq $name $source) (eq $name $release) (hasPrefix "kube-" $name) (has $name $pool) (hasKey $seen $name) -}}
++{{- fail (printf "agentenv.local.aiSourceNamespaces contains a reserved or duplicate namespace %q" $name) -}}
++{{- end -}}
++{{- $_ := set $seen $name true -}}
++{{- end -}}
++{{- join "," $raw -}}
+ {{- end -}}
 --- a/templates/agentenv/deployment.yaml
 +++ b/templates/agentenv/deployment.yaml
 @@ -69,4 +69,10 @@
@@ -20,13 +50,17 @@
 -            {{- end }}
              - name: AGENTENV_LOCAL_NAMESPACE
                value: {{ include "kubecube.agentenvLocalNamespace" . | quote }}
-@@ -96,4 +98,8 @@
+@@ -96,4 +98,12 @@
              - name: AGENTENV_POOL_PROXY_SOURCE_CIDRS
                value: {{ $proxyCIDRs | quote }}
 +            {{- end }}
 +            {{- if eq $managedAIPool "true" }}
 +            - name: AGENTENV_AI_LOCAL_POOL
 +              value: "true"
++            {{- with (include "kubecube.agentenvAISourceNamespaces" .) }}
++            - name: AGENTENV_AI_SOURCE_NAMESPACES
++              value: {{ . | quote }}
++            {{- end }}
              {{- end }}
              {{- end }}
 --- a/templates/agentenv/identity.yaml

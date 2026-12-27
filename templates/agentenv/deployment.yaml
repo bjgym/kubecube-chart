@@ -84,6 +84,10 @@ spec:
             {{- if eq $managedAIPool "true" }}
             - name: AGENTENV_AI_LOCAL_POOL
               value: "true"
+            {{- with (include "kubecube.agentenvAISourceNamespaces" .) }}
+            - name: AGENTENV_AI_SOURCE_NAMESPACES
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             - name: AGENTENV_LOCAL_NAMESPACE
               value: {{ include "kubecube.agentenvLocalNamespace" . | quote }}

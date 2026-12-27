@@ -65,6 +65,7 @@ render() {
 render "$workdir/local.yaml" \
   --set-string global.componentsEnable.agentenv=true \
   --set agentenv.cubeServiceAccount.create=false \
+  --set-json 'agentenv.local.aiSourceNamespaces=["mesh-runtime"]' \
   --set-string agentenv.local.workspace.tenant=tenant-a \
   --set-string agentenv.local.workspace.project=project-a
 render "$workdir/unowned.yaml" \
@@ -114,6 +115,7 @@ render "$workdir/proxy-cidr.yaml" \
 render "$workdir/managed-default.yaml" \
   --set-string global.componentsEnable.agentenv=true \
   --set agentenv.cubeServiceAccount.create=true \
+  --set-json 'agentenv.local.aiSourceNamespaces=["mesh-runtime"]' \
   --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime"]'
 render "$workdir/managed-ai.yaml" \
   --set-string global.componentsEnable.agentenv=true \
@@ -121,6 +123,7 @@ render "$workdir/managed-ai.yaml" \
   --set agentenv.cubeServiceAccount.create=true \
   --set agentenv.local.aiPoolWithManagedIdentity=true \
   --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime"]' \
+  --set-json 'agentenv.local.aiSourceNamespaces=["mesh-runtime","project-b"]' \
   --set-json 'agentenv.local.namespacePool=["pool-a","pool-b"]' \
   --set-string 'agentenv.local.pool.proxySourceCIDRs={10.9.9.9/32,10.9.9.10/32}'
 render "$workdir/managed-ai-local-off.yaml" \
@@ -179,6 +182,20 @@ refuse_pool empty '{}'
 refuse_pool duplicate '{pool-a,pool-a}'
 refuse_pool source '{agentenv-workloads}'
 refuse_pool invalid-name '{Pool-A}'
+
+for value in '"mesh-runtime"' '[false]' '[""]' '["Not-valid"]' '["kube-system"]' '["kubecube-system"]' \
+  '["agentenv-workloads"]' '["pool-a"]' '["mesh-runtime","mesh-runtime"]'; do
+  if helm template "$RELEASE" "$CHART" -n kubecube-system \
+    --set-string global.componentsEnable.agentenv=true \
+    --set agentenv.cubeServiceAccount.create=true \
+    --set agentenv.local.aiPoolWithManagedIdentity=true \
+    --set-json 'agentenv.local.namespacePool=["pool-a"]' \
+    --set-json "agentenv.local.aiSourceNamespaces=$value" >"$workdir/refuse-sources.out" 2>&1 ||
+    ! grep -q 'aiSourceNamespaces' "$workdir/refuse-sources.out"; then
+    echo "FAIL: expected aiSourceNamespaces validation failure for $value" >&2
+    exit 1
+  fi
+done
 
 helm package "$CHART" -d "$workdir" >/dev/null
 
@@ -328,8 +345,8 @@ def check_local_mode(docs, label, labels_expected, managed_ai=False):
         else:
             if 'CUBE_SERVICE_ACCESS_KEY' in env or 'CUBE_SERVICE_SECRET_KEY' in env:
                 fail('%s: local mode must not also mount legacy AK/SK' % label)
-            if 'AGENTENV_AI_LOCAL_POOL' in env:
-                fail('%s: local mode must not enable the managed-identity AI-pool flag' % label)
+            if 'AGENTENV_AI_LOCAL_POOL' in env or 'AGENTENV_AI_SOURCE_NAMESPACES' in env:
+                fail('%s: local mode must not enable managed AI pool settings' % label)
         mounts = {m['name']: m for m in spec['containers'][0].get('volumeMounts', [])}
         mount = mounts.get('agentenv-orchestrator-token')
         if not mount or mount.get('mountPath') != '/var/run/secrets/kubernetes.io/serviceaccount':
@@ -385,7 +402,7 @@ def check_no_local(docs, label):
         if any(v.get('name') == 'agentenv-orchestrator-token' for v in spec.get('volumes', [])):
             fail('%s: local token rendered without the opt-in' % label)
         env = container_env(spec)
-        for name in ('AGENTENV_AI_LOCAL_POOL', 'AGENTENV_LOCAL_NAMESPACE',
+        for name in ('AGENTENV_AI_LOCAL_POOL', 'AGENTENV_AI_SOURCE_NAMESPACES', 'AGENTENV_LOCAL_NAMESPACE',
                      'AGENTENV_LOCAL_CLUSTER', 'AGENTENV_LOCAL_NAMESPACE_POOL',
                      'AGENTENV_POOL_PROXY_SOURCE_CIDRS'):
             if name in env:
@@ -721,6 +738,10 @@ check_managed_identity_preserved(managed_ai, 'managed-ai')
 for name in ('managed-ai-local-off', 'managed-ai-empty-pool', 'managed-ai-explicit'):
     check_no_local(load(name + '.yaml'), name)
 ai_env = container_env(deployment(managed_ai)['spec']['template']['spec'])
+if ai_env.get('AGENTENV_AI_SOURCE_NAMESPACES', {}).get('value') != 'mesh-runtime,project-b':
+    fail('managed-ai: expected only the configured additional AI sources')
+if objects(managed_ai, 'Role', namespace='project-b') or objects(managed_ai, 'RoleBinding', namespace='project-b'):
+    fail('managed-ai: adding an AI source must not create RBAC grants')
 if ai_env.get('KUBECUBE_MCP_URL', {}).get('value') != 'http://kubecube-mcp.kubecube-system.svc.cluster.local:8090/mcp':
     fail('managed-ai: expected internal supported resource MCP URL, got %r' % ai_env.get('KUBECUBE_MCP_URL', {}).get('value'))
 for name in ('pool-a', 'pool-b'):

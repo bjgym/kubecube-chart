@@ -22,13 +22,13 @@ class CompatibilityGuardTest(unittest.TestCase):
     def test_packaged_identity_and_overlay(self, _):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            wrong = root / "kubecube-1.1.49-cube.4.tgz"
+            wrong = root / "kubecube-1.1.49-cube.5.tgz"
             info = tarfile.TarInfo("kubecube/Chart.yaml")
-            data = b"name: kubecube\nversion: 1.1.49-cube.3\n"
+            data = b"name: kubecube\nversion: 1.1.49-cube.4\n"
             info.size = len(data)
             with tarfile.open(wrong, "w:gz") as archive:
                 archive.addfile(info, io.BytesIO(data))
-            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.4.*Layered"):
+            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.5.*Layered"):
                 preflight.main()
             with patch.object(preflight, "VALUES", root):
                 for folder in ["profiles", "envs"]:
@@ -60,7 +60,7 @@ class CompatibilityGuardTest(unittest.TestCase):
         for chart in ("kubecube-1.1.48", "kubecube-1.1.49-cube.1", "kubecube-1.1.49-cube.2",
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0",
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65",
-                      "kubecube-1.1.49-cube.3", "kubecube-1.1.49-cube.4"):
+                      "kubecube-1.1.49-cube.3", "kubecube-1.1.49-cube.4", "kubecube-1.1.49-cube.5"):
             with self.subTest(chart=chart):
                 helm.return_value = [{**release, "chart": chart}]
                 with self.assertRaisesRegex(SystemExit, "hide-secret"):
@@ -71,14 +71,14 @@ class CompatibilityGuardTest(unittest.TestCase):
     @patch.object(subprocess, "check_output")
     def test_dry_run_and_pinned_context(self, output):
         release = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
-                   "chart": "kubecube-1.1.49-cube.1", "revision": 59}
+                   "chart": "kubecube-1.1.49-cube.4", "revision": 59}
         output.side_effect = ["reviewed", json.dumps([release]), "--atomic --dry-run --hide-secret",
                               b"arm64", json.dumps({**release, "version": 59, "manifest": "sensitive"})]
         with self.assertRaisesRegex(SystemExit, "dry-run.*Layered"), patch("sys.stderr", new_callable=io.StringIO) as err:
             preflight.main()
         self.assertIn("AMD64", err.getvalue())
         command = output.call_args[0][0]
-        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.4.tgz")
+        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.5.tgz")
         self.assertIn("--hide-secret", command)
         self.assertIn("--dry-run=server", command)
         self.assertIn("--reuse-values", command)
@@ -227,12 +227,75 @@ class NetworkProfileTest(unittest.TestCase):
 
 
 class AgentEnvTest(unittest.TestCase):
+    def test_ai_pool_sources(self):
+        for chart in (preflight.CHART, preflight.VALUES.parent):
+            with self.subTest(chart=chart):
+                manifest = render(chart, "--set-json",
+                                  'agentenv.local.aiSourceNamespaces=["mesh-runtime","project-b"]')
+                docs = list(yaml.safe_load_all(manifest))
+                deploy, = [d for d in docs if d["kind"] == "Deployment"]
+                env = deploy["spec"]["template"]["spec"]["containers"][0]["env"]
+                self.assertEqual([item.get("value") for item in env if item["name"] == "AGENTENV_AI_SOURCE_NAMESPACES"],
+                                 ["mesh-runtime,project-b"])
+                self.assertFalse(any(d["kind"] in ("Role", "RoleBinding")
+                                     and d["metadata"]["namespace"] == "project-b" for d in docs))
+                empty = render(chart, "--set-json", "agentenv.local.aiSourceNamespaces=[]")
+                self.assertNotIn("AGENTENV_AI_SOURCE_NAMESPACES", empty)
+                with patch.object(subprocess, "run") as get_namespace:
+                    with self.assertRaisesRegex(SystemExit, "AGENTENV_AI_SOURCE_NAMESPACES"):
+                        preflight.check_agentenv(manifest)
+                    get_namespace.assert_not_called()
+                    with patch.object(Path, "read_text", return_value='{"agentenv":{"local":{"aiSourceNamespaces":["mesh-runtime","project-b"]}}}'):
+                        with self.assertRaisesRegex(SystemExit, "AGENTENV_AI_SOURCE_NAMESPACES"):
+                            preflight.check_agentenv(empty)
+                        preflight.check_agentenv(manifest)
+
+    def test_invalid_ai_pool_sources(self):
+        for names in ('"mesh-runtime"', '[1]', '["*"]', '["mesh","mesh"]', '["kube-system"]',
+                      '["kubecube-system"]', '["agentenv-workloads"]', '["agentenv-isolated-0"]'):
+            with self.subTest(names=names), self.assertRaises(subprocess.CalledProcessError) as error:
+                render(preflight.CHART, "--set-json", "agentenv.local.aiSourceNamespaces=" + names)
+            self.assertIn("aiSourceNamespaces", error.exception.stderr)
+
+    def test_cube_preserves_other_templates(self):
+        previous = preflight.HERE / "kubecube-1.1.49-cube.4.tgz"
+        images = yaml.safe_load((preflight.VALUES / "envs/cube.yaml").read_text())["global"]["images"]
+        with tarfile.open(previous) as old, tarfile.open(preflight.CHART) as current:
+            self.assertEqual(old.getnames(), current.getnames())
+            for path in old.getnames():
+                expected = old.extractfile(path).read()
+                if path == "kubecube/Chart.yaml":
+                    expected = expected.replace(b"version: 1.1.49-cube.4", b"version: 1.1.49-cube.5")
+                elif path == "kubecube/templates/cube-image-pins.yaml":
+                    # Leave the tool exporter pin intact even though it uses the same repository.
+                    for key in ("frontend", "agentenv"):
+                        marker = f'.Values.{key}.image "root" .)) "'.encode()
+                        self.assertEqual(expected.count(marker), 1)
+                        start = expected.index(marker) + len(marker)
+                        end = expected.index(b'"', start)
+                        expected = expected[:start] + images[key].encode() + expected[end:]
+                elif path == "kubecube/templates/_helpers.tpl":
+                    main = (preflight.VALUES.parent / "templates/_helpers.tpl").read_text()
+                    start = main.index("{{/*\nAdditional caller-authorized workspaces")
+                    anchor = "{{/*\nThe namespaced Role rules the local"
+                    end = main.index(anchor, start)
+                    expected = expected.replace(anchor.encode(), (main[start:end] + anchor).encode())
+                elif path == "kubecube/templates/agentenv/deployment.yaml":
+                    flag = b'            - name: AGENTENV_AI_LOCAL_POOL\n              value: "true"\n'
+                    source = (b'            {{- with (include "kubecube.agentenvAISourceNamespaces" .) }}\n'
+                              b'            - name: AGENTENV_AI_SOURCE_NAMESPACES\n'
+                              b'              value: {{ . | quote }}\n'
+                              b'            {{- end }}\n')
+                    expected = expected.replace(flag, flag + source)
+                self.assertTrue(expected == current.extractfile(path).read(), path)
+
     def test_external_secret(self):
         for chart in (preflight.CHART, preflight.VALUES.parent):
             with self.subTest(chart=chart):
                 manifest = render(chart, "--set", "agentenv.cubeServiceAccount.existingSecret=external",
                                   managed=False)
                 self.assertFalse("agentenv-orchestrator-token" in manifest)
+                self.assertNotIn("AGENTENV_AI_SOURCE_NAMESPACES", manifest)
                 with patch.object(subprocess, "check_output", return_value=b"ok"):
                     preflight.check_agentenv(manifest)
                     with self.assertRaisesRegex(SystemExit, "required Secret key"):

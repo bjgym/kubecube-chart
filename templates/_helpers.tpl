@@ -426,6 +426,31 @@ agentenv.local.namespace.
 {{- end -}}
 
 {{/*
+Additional caller-authorized workspaces for the managed AI pool. These are
+source namespaces only and never change ServiceAccount grants or placement.
+*/}}
+{{- define "kubecube.agentenvAISourceNamespaces" -}}
+{{- $raw := dig "aiSourceNamespaces" (list) .Values.agentenv.local -}}
+{{- if not (kindIs "slice" $raw) -}}
+{{- fail "agentenv.local.aiSourceNamespaces must be a list of namespace names" -}}
+{{- end -}}
+{{- $source := include "kubecube.agentenvLocalNamespace" . -}}
+{{- $release := include "kubecube.namespace" . -}}
+{{- $pool := splitList "," (include "kubecube.agentenvLocalNamespacePool" .) -}}
+{{- $seen := dict -}}
+{{- range $name := $raw -}}
+{{- if or (not (kindIs "string" $name)) (not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $name)) -}}
+{{- fail (printf "agentenv.local.aiSourceNamespaces contains an invalid namespace %v" $name) -}}
+{{- end -}}
+{{- if or (eq $name $source) (eq $name $release) (hasPrefix "kube-" $name) (has $name $pool) (hasKey $seen $name) -}}
+{{- fail (printf "agentenv.local.aiSourceNamespaces contains a reserved or duplicate namespace %q" $name) -}}
+{{- end -}}
+{{- $_ := set $seen $name true -}}
+{{- end -}}
+{{- join "," $raw -}}
+{{- end -}}
+
+{{/*
 The namespaced Role rules the local orchestrator ServiceAccount gets in the
 source workspace and in every pre-provisioned dedicated namespace. These are
 the exact resources local_service.go allows; the create verb is required

@@ -613,6 +613,10 @@ agentenv:
     # rendered as in local mode. No effect in explicit AK/SK mode, with
     # local.enabled=false, or with an empty namespacePool.
     aiPoolWithManagedIdentity: false
+    # Additional caller-authorized AI source workspaces on the local cluster,
+    # used only with the managed AI pool. Workloads run in namespacePool and
+    # this list grants no RBAC. The local workspace is already allowed.
+    aiSourceNamespaces: []
     namespace: agentenv-workloads
     # Empty follows the warden's pivot cluster (pivot-cluster by default).
     cluster: ""

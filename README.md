@@ -126,9 +126,9 @@ component value. Replace the `xx` kubeconfig examples for fresh installs.
 
 ### Upgrading the existing Cube cluster
 
-Use this command only for the existing `kubecube-system/kubecube` release on chart 1.1.48, 1.1.49-cube.1, 1.1.49-cube.2, 1.1.49-cube.2.wp5.ai.d9bf7b0, 1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65, 1.1.49-cube.3 or 1.1.49-cube.4 at revision 59 or later.
-The 1.1.49-cube.4 compatibility package preserves the revision 59 approval catalogue, audit and browser runtimes, OCI tool catalogue and existing Role in `mesh-runtime`. The latter includes access to workload resources, storage and network configuration. Other namespaces keep the narrower shared runtime grant.
-The Cube overlay pins Cube, MCP, Frontend, AgentEnv and the tool exporter by tag and OCI manifest digest (Linux AMD64). It preserves the revision 64 frontend and AgentEnv server and pins its exporter separately via `agentenv.toolsInitImage`. The package rejects a conflicting resolved image, including a retained component override. Apply the matching Cube overlay last. Keep the unrelated local netmgmt image available on every eligible node.
+Use this command only for the existing `kubecube-system/kubecube` release on chart 1.1.48, 1.1.49-cube.1, 1.1.49-cube.2, 1.1.49-cube.2.wp5.ai.d9bf7b0, 1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65, 1.1.49-cube.3, 1.1.49-cube.4 or 1.1.49-cube.5 at revision 59 or later.
+The 1.1.49-cube.5 compatibility package preserves the revision 59 approval catalogue, audit and browser runtimes, OCI tool catalogue and existing Role in `mesh-runtime`. The latter includes access to workload resources, storage and network configuration. Other namespaces keep the narrower shared runtime grant.
+The Cube overlay pins Cube, MCP, Frontend, AgentEnv and the tool exporter by tag and OCI manifest digest (Linux AMD64). It updates the frontend and AgentEnv server for runtime template selection and pins the tool exporter separately via `agentenv.toolsInitImage`. The package rejects a conflicting resolved image, including a retained component override. Apply the matching Cube overlay last. Keep the unrelated local netmgmt image available on every eligible node.
 To update the pins, verify the published digests, edit the overlay, bump the compatibility version in `hack/cube/repack.py` and update preflight and tests. Run `python3 hack/cube/repack.py` with PyYAML and patch available. The archive under `hack/cube/base/` is a build input only. Use the generated archive for upgrades.
 The parent chart has empty defaults and requires `--reuse-values` to retain the cluster configuration.
 The Cube overlay follows `pivot-full.yaml` to preserve monitoring, logging and cluster onboarding settings.
@@ -180,7 +180,7 @@ The upgrade runs only if all checks pass.
 export KUBECONFIG="$HOME/.kube/config.cube"
 export EXPECTED_CUBE_CONTEXT='replace-with-independently-reviewed-context'
 python3 kubecube-chart/hack/cube/preflight.py &&
-helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.49-cube.4.tgz \
+helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.49-cube.5.tgz \
   --namespace kubecube-system --kube-context "$EXPECTED_CUBE_CONTEXT" --reuse-values \
   -f kubecube-chart/values/profiles/pivot-full.yaml \
   -f kubecube-chart/values/envs/cube.yaml \
@@ -582,6 +582,17 @@ workloads the backend receives a rotating token for the restricted
 `agentenv-orchestrator` ServiceAccount. Helm renders the local workspace, pool,
 namespaced roles, quotas, limits and isolation policies. Configure the Pod Proxy
 source ranges before provisioning an environment.
+
+In this mode, `agentenv.local.aiSourceNamespaces` lists additional workspaces
+where callers may request AI environments. The default list is empty. To enable
+the `mesh-runtime` project workspace, set `aiSourceNamespaces: [mesh-runtime]`
+under `agentenv.local` in the Cube overlay before running preflight and
+upgrading. The backend reads this list from
+`AGENTENV_AI_SOURCE_NAMESPACES`, checks the caller's original workspace, and
+records it with the lease for an exclusive pool namespace. This setting grants
+no RBAC and leaves `agentenv.cubeServiceAccount.sharedNamespaces` unchanged.
+Omit the local workspace, release namespace, `kube-*` namespaces and pool
+namespaces from the list.
 
 `agentenv.local.pool.proxySourceCIDRs` names the control-plane addresses the
 kube-apiserver's Pod Proxy connects from, and reaches the backend as the

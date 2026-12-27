@@ -1,6 +1,12 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.60 and Cube compatibility package 1.1.49-cube.5 support additional
+  source workspaces for the managed AI pool via `agentenv.local.aiSourceNamespaces`.
+  The list defaults to empty. Each caller still needs deployment creation rights
+  in the source workspace. The Cube package pairs the template selector with
+  AgentEnv migration 0028. Back up the database before upgrading and check
+  the runtime template choices in each configured workspace afterwards.
 - Cube compatibility package 1.1.49-cube.4 keeps the revision 64 frontend
   alongside the scoped MCP resource reads introduced in 1.1.49-cube.3.
 - Cube compatibility package 1.1.49-cube.3 updates Cube and MCP so tenant

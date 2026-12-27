@@ -14,12 +14,12 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 VALUES = HERE.parents[1] / "values"
-VERSION = "1.1.49-cube.4"
+VERSION = "1.1.49-cube.5"
 CHART = HERE / f"kubecube-{VERSION}.tgz"
 SOURCE_CHARTS = ("kubecube-1.1.48", "kubecube-1.1.49-cube.1", "kubecube-1.1.49-cube.2",
                  "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0",
                  "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65",
-                 "kubecube-1.1.49-cube.3", CHART.stem)
+                 "kubecube-1.1.49-cube.3", "kubecube-1.1.49-cube.4", CHART.stem)
 MANAGED_SECRET = "agentenv-orchestrator-keys"
 SUPPORTED_PLATFORMS = ("linux/amd64", "linux/arm64")
 CUBE_PLATFORMS = ("linux/amd64",)
@@ -137,6 +137,12 @@ def check_agentenv(manifest):
         if not name or ref.get("name") != name or ref.get("key") != key or ref.get("optional"):
             sys.exit(f"AgentEnv must reference {name}/{key} as a required Secret key.")
     if name == MANAGED_SECRET:
+        overlay = yaml.safe_load((VALUES / "envs/cube.yaml").read_text())
+        sources = overlay["agentenv"]["local"].get("aiSourceNamespaces", [])
+        for variable, expected in (("AGENTENV_AI_LOCAL_POOL", ["true"]),
+                                   ("AGENTENV_AI_SOURCE_NAMESPACES", [",".join(sources)] if sources else [])):
+            if [e.get("value") for e in env if e["name"] == variable] != expected:
+                sys.exit(f"Expected {variable} to match the Cube managed AI pool configuration.")
         users = [o["metadata"]["name"] for o in objects if o["kind"] == "User"
                  and o["metadata"]["name"].startswith("agentenv-orchestrator-")]
         if len(users) != 1 or not any(o["kind"] == "Key" and o["spec"].get("user") == users[0]
