@@ -108,6 +108,39 @@ render "$workdir/proxy-cidr.yaml" \
   --set-string global.componentsEnable.agentenv=true \
   --set agentenv.cubeServiceAccount.create=false \
   --set-string 'agentenv.local.pool.proxySourceCIDRs={10.9.9.9/32,10.9.9.10/32}'
+# The managed-identity AI-pool opt-in must add the local identity/pool without
+# replacing the managed AK/SK identity. The flag is false by default; local
+# mode, explicit AK/SK, local.enabled=false and an empty pool must not opt in.
+render "$workdir/managed-default.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=true \
+  --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime"]'
+render "$workdir/managed-ai.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set-string global.componentsEnable.mcp=true \
+  --set agentenv.cubeServiceAccount.create=true \
+  --set agentenv.local.aiPoolWithManagedIdentity=true \
+  --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime"]' \
+  --set-json 'agentenv.local.namespacePool=["pool-a","pool-b"]' \
+  --set-string 'agentenv.local.pool.proxySourceCIDRs={10.9.9.9/32,10.9.9.10/32}'
+render "$workdir/managed-ai-local-off.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=true \
+  --set agentenv.local.aiPoolWithManagedIdentity=true \
+  --set agentenv.local.enabled=false \
+  --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime"]'
+render "$workdir/managed-ai-empty-pool.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=true \
+  --set agentenv.local.aiPoolWithManagedIdentity=true \
+  --set-json 'agentenv.local.namespacePool=[]' \
+  --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime"]'
+render "$workdir/managed-ai-explicit.yaml" \
+  --set-string global.componentsEnable.agentenv=true \
+  --set-string agentenv.cubeServiceAccount.accessKey=ak-test \
+  --set-string agentenv.cubeServiceAccount.secretKey=sk-test \
+  --set agentenv.local.aiPoolWithManagedIdentity=true \
+  --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime"]'
 
 if helm template "$RELEASE" "$CHART" -n kubecube-system \
   --set-string global.componentsEnable.agentenv=true \
@@ -207,7 +240,7 @@ def check_kept_namespace(docs, label):
     return ns[0]
 
 
-def check_local_mode(docs, label, labels_expected):
+def check_local_mode(docs, label, labels_expected, managed_ai=False):
     sa = objects(docs, 'ServiceAccount', 'agentenv-orchestrator', 'kubecube-system')
     if len(sa) != 1:
         fail('%s: missing agentenv-orchestrator ServiceAccount' % label)
@@ -287,8 +320,16 @@ def check_local_mode(docs, label, labels_expected):
             fail('%s: AGENTENV_LOCAL_NAMESPACE is missing or wrong' % label)
         if env.get('AGENTENV_LOCAL_CLUSTER', {}).get('value') != 'pivot-cluster':
             fail('%s: AGENTENV_LOCAL_CLUSTER is missing or wrong' % label)
-        if 'CUBE_SERVICE_ACCESS_KEY' in env or 'CUBE_SERVICE_SECRET_KEY' in env:
-            fail('%s: local mode must not also mount legacy AK/SK' % label)
+        if managed_ai:
+            if 'CUBE_SERVICE_ACCESS_KEY' not in env or 'CUBE_SERVICE_SECRET_KEY' not in env:
+                fail('%s: managed AI pool must keep the managed AK/SK env references' % label)
+            if env.get('AGENTENV_AI_LOCAL_POOL', {}).get('value') != 'true':
+                fail('%s: AGENTENV_AI_LOCAL_POOL must be true' % label)
+        else:
+            if 'CUBE_SERVICE_ACCESS_KEY' in env or 'CUBE_SERVICE_SECRET_KEY' in env:
+                fail('%s: local mode must not also mount legacy AK/SK' % label)
+            if 'AGENTENV_AI_LOCAL_POOL' in env:
+                fail('%s: local mode must not enable the managed-identity AI-pool flag' % label)
         mounts = {m['name']: m for m in spec['containers'][0].get('volumeMounts', [])}
         mount = mounts.get('agentenv-orchestrator-token')
         if not mount or mount.get('mountPath') != '/var/run/secrets/kubernetes.io/serviceaccount':
@@ -321,6 +362,57 @@ def check_local_mode(docs, label, labels_expected):
         if pod.get('serviceAccountName') == 'agentenv-orchestrator' and workload.get('metadata', {}).get('name') != 'agentenv':
             fail('%s: another workload %s uses the orchestrator ServiceAccount' % (label, workload.get('metadata', {}).get('name')))
     return dep
+
+
+def check_no_local(docs, label):
+    """The managed identity, explicit mode or a disabled opt-in must stay untouched."""
+    if (objects(docs, 'ServiceAccount', 'agentenv-orchestrator')
+            or objects(docs, 'Role', 'agentenv-orchestrator')
+            or objects(docs, 'RoleBinding', 'agentenv-orchestrator')):
+        fail('%s: local orchestrator identity rendered without the opt-in' % label)
+    pool = [
+        d for d in docs
+        if d.get('kind') == 'Namespace'
+        and (d.get('metadata') or {}).get('labels', {}).get('kubecube.io/agentenv-workspace-pool') == 'true'
+    ]
+    if pool:
+        fail('%s: local namespace pool rendered without the opt-in' % label)
+    dep = deployment(docs)
+    if dep:
+        spec = dep['spec']['template']['spec']
+        if spec.get('serviceAccountName') != 'agentenv':
+            fail('%s: backend must use the agentenv ServiceAccount when the opt-in is off' % label)
+        if any(v.get('name') == 'agentenv-orchestrator-token' for v in spec.get('volumes', [])):
+            fail('%s: local token rendered without the opt-in' % label)
+        env = container_env(spec)
+        for name in ('AGENTENV_AI_LOCAL_POOL', 'AGENTENV_LOCAL_NAMESPACE',
+                     'AGENTENV_LOCAL_CLUSTER', 'AGENTENV_LOCAL_NAMESPACE_POOL',
+                     'AGENTENV_POOL_PROXY_SOURCE_CIDRS'):
+            if name in env:
+                fail('%s: %s rendered without the opt-in' % (label, name))
+
+
+def check_managed_identity_preserved(docs, label):
+    users = [
+        d for d in docs
+        if d.get('kind') == 'User'
+        and (d.get('metadata') or {}).get('name', '').startswith('agentenv-orchestrator-')
+    ]
+    if len(users) != 1:
+        fail('%s: expected one managed AgentEnv User, found %d' % (label, len(users)))
+        return
+    user = users[0]['metadata']['name']
+    keys = [d for d in docs if d.get('kind') == 'Key' and (d.get('spec') or {}).get('user') == user]
+    secrets = objects(docs, 'Secret', 'agentenv-orchestrator-keys', 'kubecube-system')
+    if len(keys) != 1 or len(secrets) != 1:
+        fail('%s: managed AgentEnv Key/Secret is missing' % label)
+    grants = []
+    for binding in objects(docs, 'RoleBinding', namespace='mesh-runtime'):
+        if (binding.get('roleRef', {}).get('kind') == 'Role'
+                and any(s.get('kind') == 'User' and s.get('name') == user for s in binding.get('subjects', []))):
+            grants.append(binding)
+    if len(grants) != 1:
+        fail('%s: sharedNamespaces mesh-runtime grant is missing' % label)
 
 
 def check_pool(docs, label, expected, want_netpol=True):
@@ -615,6 +707,26 @@ disabled = load('disabled.yaml')
 if objects(disabled, 'Deployment', 'agentenv') or objects(disabled, 'ServiceAccount', 'agentenv-orchestrator') or objects(disabled, 'Namespace', 'agentenv-workloads'):
     fail('disabled: component off must remove agentenv workloads and identity')
 
+# Managed-identity + AI-pool opt-in: the default is off; the combined identity
+# keeps the managed grants and adds the restricted local identity/pool. Every
+# blocking condition must leave the old render in place, and an empty pool must
+# not trigger the strict local-mode validation.
+managed_default = load('managed-default.yaml')
+managed_ai = load('managed-ai.yaml')
+check_no_local(managed_default, 'managed-default')
+check_managed_identity_preserved(managed_default, 'managed-default')
+check_local_mode(managed_ai, 'managed-ai', {}, managed_ai=True)
+check_pool(managed_ai, 'managed-ai-pool', ['pool-a', 'pool-b'])
+check_managed_identity_preserved(managed_ai, 'managed-ai')
+for name in ('managed-ai-local-off', 'managed-ai-empty-pool', 'managed-ai-explicit'):
+    check_no_local(load(name + '.yaml'), name)
+ai_env = container_env(deployment(managed_ai)['spec']['template']['spec'])
+if ai_env.get('KUBECUBE_MCP_URL', {}).get('value') != 'http://kubecube-mcp.kubecube-system.svc.cluster.local:8090/mcp':
+    fail('managed-ai: expected internal supported resource MCP URL, got %r' % ai_env.get('KUBECUBE_MCP_URL', {}).get('value'))
+for name in ('pool-a', 'pool-b'):
+    if len(objects(managed_ai, 'NetworkPolicy', 'agentenv-ai-mcp', name)) != 1:
+        fail('managed-ai: missing agentenv-ai-mcp NetworkPolicy in %s' % name)
+
 packages = [f for f in os.listdir(workdir) if f.endswith('.tgz')]
 if len(packages) != 1:
     fail('package: expected one packaged chart, found %d' % len(packages))
@@ -634,7 +746,7 @@ if failures:
         print('FAIL: ' + item, file=sys.stderr)
     raise SystemExit(1)
 
-print('agentenv local mode: local, legacy, off, disabled, upgrade and package renders passed')
+print('agentenv local mode: local, managed AI-pool, legacy, off, disabled, upgrade and package renders passed')
 PY
 
 # Console and resource sessions use separate upstreams and credentials.

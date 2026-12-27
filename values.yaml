@@ -602,6 +602,15 @@ agentenv:
   # dedicated_ns / AI working environments in agentenv.local.namespacePool.
   local:
     enabled: true
+    # Off by default. When the Helm-provisioned managed identity is selected and
+    # this flag, local.enabled and a non-empty namespacePool are set, keep the
+    # managed AK/SK and sharedNamespaces identity, but also use the restricted
+    # agentenv-orchestrator SA/token and provision the local AI pool. The
+    # Deployment receives AGENTENV_AI_LOCAL_POOL=true and the same local placement
+    # variables as local mode; the workspace, pool RBAC and NetworkPolicies are
+    # rendered as in local mode. No effect in explicit AK/SK mode, with
+    # local.enabled=false, or with an empty namespacePool.
+    aiPoolWithManagedIdentity: false
     namespace: agentenv-workloads
     # Empty follows the warden's pivot cluster (pivot-cluster by default).
     cluster: ""

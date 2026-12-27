@@ -189,7 +189,9 @@ class AgentEnvTest(unittest.TestCase):
                     manifest = render(chart, "--set-json",
                                       "agentenv.cubeServiceAccount.sharedNamespaces=" + json.dumps(namespaces))
                     docs = list(yaml.safe_load_all(manifest))
-                    self.assertFalse("agentenv-orchestrator-token" in manifest)
+                    # values/envs/cube.yaml opts into the managed-identity AI pool;
+                    # the managed User/Key/Secret above must remain alongside it.
+                    self.assertIn("agentenv-orchestrator-token", manifest)
                     user, = [d["metadata"]["name"] for d in docs if d["kind"] == "User"]
                     key, = [d for d in docs if d["kind"] == "Key"]
                     secret, = [d for d in docs if d["kind"] == "Secret"]

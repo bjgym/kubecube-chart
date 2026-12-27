@@ -17,12 +17,10 @@
 {{- if and $enabled $existing (not $ours) }}
 {{- fail (printf "namespace %q already exists without the AgentEnv workspace marker; refusing to adopt an unrelated namespace" $namespace) }}
 {{- end }}
-{{- $mode := "none" }}
 {{- $tenant := trim (default "" .Values.agentenv.local.workspace.tenant) }}
 {{- $project := trim (default "" .Values.agentenv.local.workspace.project) }}
 {{- if $enabled }}
 {{- include "kubecube.agentenvLocalWorkspaceOwnership" . }}
-{{- $mode = include "kubecube.agentenvCredentialMode" . }}
 {{- end }}
 {{- if or $enabled $ours }}
 {{- $labels := dict }}
@@ -61,7 +59,7 @@ metadata:
     {{- toYaml $annotations | nindent 4 }}
   labels:
     {{- toYaml $labels | nindent 4 }}
-{{- if and $enabled (eq $mode "local") }}
+{{- if and $enabled (eq (include "kubecube.agentenvLocalOrchestrator" .) "true") }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role

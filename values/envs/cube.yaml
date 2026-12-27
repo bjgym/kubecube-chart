@@ -44,6 +44,8 @@ global:
 netmgmt:
   policyProfile: calico
 agentenv:
+  local:
+    aiPoolWithManagedIdentity: true
   cubeServiceAccount:
     create: true
     existingSecret: ""

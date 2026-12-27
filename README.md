@@ -522,7 +522,7 @@ through KubeCube `list resourcegroups` in the member namespace; the migration
 route reads and patches the recorded top-level environment resources. When both
 are empty and `create` is false, AgentEnv uses the local pivot-cluster mode instead;
 with `create` true the Helm-provisioned identity above takes precedence and this
-local mode stays off:
+local mode stays off unless the AI pool is explicitly enabled. In local mode,
 the backend runs as the dedicated `agentenv-orchestrator` ServiceAccount, whose
 Projected and rotated token is mounted only in the backend Pod at the standard
 `/var/run/secrets/kubernetes.io/serviceaccount` path, and whose minimal Role is
@@ -565,6 +565,16 @@ administrators, which can be onboarded into a project later and keeps that
 ownership on upgrades. `agentenv.local.enabled: false` turns the local identity
 off while leaving explicit AK/SK mode available.
 
+With a Helm-managed identity, set `agentenv.local.aiPoolWithManagedIdentity` to
+`true` to run AI environments in the pivot's local pool. This requires a backend
+image supporting `AGENTENV_AI_LOCAL_POOL`, `agentenv.local.enabled` and a nonempty
+`agentenv.local.namespacePool`. The default is off. The Cube overlay enables it.
+Shared workloads keep their managed identity and namespace grants. For AI
+workloads the backend receives a rotating token for the restricted
+`agentenv-orchestrator` ServiceAccount. Helm renders the local workspace, pool,
+namespaced roles, quotas, limits and isolation policies. Configure the Pod Proxy
+source ranges before provisioning an environment.
+
 `agentenv.local.pool.proxySourceCIDRs` names the control-plane addresses the
 kube-apiserver's Pod Proxy connects from, and reaches the backend as the
 comma-separated `AGENTENV_POOL_PROXY_SOURCE_CIDRS`. It exists because the
@@ -576,15 +586,12 @@ the chart itself never guesses. An offline `helm template` therefore renders no
 source variable, so a pooled environment receives no Pod Proxy ingress at all
 and its envd port stays closed instead of open to every source: an unreachable
 seed is a visible failure, a port-only rule is a silent hole. Nothing here hardcodes a cluster network — the addresses come from the
-cluster being installed or from the operator. A deployment without the pool
-(AgentEnv off, explicit AK/SK, or `agentenv.local.enabled: false`) never renders
-the variable.
+cluster being installed or from the operator. Helm only passes the source
+ranges when the local pool is enabled.
 
-The pool is provisioned only in local mode; it exists to give a local
-`dedicated_ns` or AI working environment a place to land, and it is bound to the
-`agentenv-orchestrator` ServiceAccount that only local mode renders. Explicit
-AK/SK and `agentenv.local.enabled: false` therefore render no pool objects at
-all. The namespace and its guards carry `helm.sh/resource-policy: keep`, so a
+The pool is available in local mode and through the managed identity option
+above. Explicit AK/SK credentials and `agentenv.local.enabled: false` disable it.
+The namespace and its guards carry `helm.sh/resource-policy: keep`, so a
 namespace in use is never removed by a mode switch or an uninstall; the pool
 `Role` and `RoleBinding` are deliberately **not** kept, so disabling the
 component, switching to AK/SK or uninstalling revokes them. A kept namespace

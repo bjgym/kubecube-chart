@@ -259,6 +259,41 @@ none
 {{- end -}}
 {{- end -}}
 
+{{/*
+The managed-identity local AI-pool opt-in. It is additive: the credential mode
+remains managed, so the AK/SK identity and sharedNamespaces grants stay in
+place. It activates only for the managed identity, when local.enabled and the
+opt-in flag are true, and when namespacePool contains at least one name. An
+empty pool leaves it off instead of invoking the strict local-pool validation.
+*/}}
+{{- define "kubecube.agentenvAIPoolWithManagedIdentity" -}}
+{{- $pool := .Values.agentenv.local.namespacePool | default (list) -}}
+{{- if kindIs "string" $pool -}}
+{{- $pool = splitList "," $pool -}}
+{{- end -}}
+{{- $nonEmpty := false -}}
+{{- range $name := $pool -}}
+{{- if ne (trim (toString $name)) "" -}}
+{{- $nonEmpty = true -}}
+{{- end -}}
+{{- end -}}
+{{- if and (eq (include "kubecube.agentenvEnabled" .) "true") (eq (include "kubecube.agentenvCredentialMode" .) "managed") (eq (include "kubecube.valueEnabled" .Values.agentenv.local.enabled) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.local.aiPoolWithManagedIdentity) "true") $nonEmpty -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+Whether the restricted local orchestrator identity, workspace, namespace pool
+and their NetworkPolicies are rendered. This is ordinary local mode or the
+managed-identity AI-pool opt-in above; the credential mode still governs
+whether the managed AK/SK references remain in the Deployment.
+*/}}
+{{- define "kubecube.agentenvLocalOrchestrator" -}}
+{{- if or (eq (include "kubecube.agentenvCredentialMode" .) "local") (eq (include "kubecube.agentenvAIPoolWithManagedIdentity" .) "true") -}}
+true
+{{- end -}}
+{{- end -}}
+
 {{- define "kubecube.agentenvLocalNamespace" -}}
 {{- default "agentenv-workloads" .Values.agentenv.local.namespace -}}
 {{- end -}}
@@ -468,9 +503,9 @@ only environment-owned resources may be removed.
   verbs: [get, list, create, patch, delete]
 {{- end -}}
 
-{{/* A local AI runtime can use the authenticated resource MCP endpoint without a public URL. */}}
+{{/* A local AI runtime, also under the managed-identity AI-pool opt-in, can use the authenticated resource MCP endpoint without a public URL. */}}
 {{- define "kubecube.agentenvPoolMCP" -}}
-{{- if and (eq (include "kubecube.agentenvEnabled" .) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq (include "kubecube.agentenvCredentialMode" .) "local") (eq (include "kubecube.valueEnabled" .Values.agentenv.local.pool.networkPolicy.enabled) "true") (not .Values.agentenv.mcpURL) (not .Values.agentenv.publicBaseURL) (not .Values.kubecube.authConfig.global.host) -}}
+{{- if and (eq (include "kubecube.agentenvEnabled" .) "true") (eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.mcp) "true") (eq (include "kubecube.agentenvLocalOrchestrator" .) "true") (eq (include "kubecube.valueEnabled" .Values.agentenv.local.pool.networkPolicy.enabled) "true") (not .Values.agentenv.mcpURL) (not .Values.agentenv.publicBaseURL) (not .Values.kubecube.authConfig.global.host) -}}
 true
 {{- end -}}
 {{- end -}}

@@ -1,6 +1,8 @@
 {{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
 {{- $mode := include "kubecube.agentenvCredentialMode" . -}}
+{{- $localOrchestrator := include "kubecube.agentenvLocalOrchestrator" . -}}
+{{- $managedAIPool := include "kubecube.agentenvAIPoolWithManagedIdentity" . -}}
 {{- $cubeServiceAccountSecret := include "kubecube.agentenvServiceSecret" . -}}
 {{- $pipelineCachePVC := .Values.agentenv.pipeline.cache.existingClaim -}}
 {{- if and (not $pipelineCachePVC) .Values.agentenv.pipeline.cache.enabled -}}
@@ -24,7 +26,7 @@ spec:
         kubecube.io/app: agentenv
         app: agentenv
     spec:
-      {{- if eq $mode "local" }}
+      {{- if eq $localOrchestrator "true" }}
       serviceAccountName: {{ include "kubecube.agentenvLocalServiceAccountName" . }}
       {{- else }}
       serviceAccountName: agentenv
@@ -78,7 +80,11 @@ spec:
               value: {{ ternary "true" "false" (.Values.agentenv.allowPrivateLLMUpstream | default false) | quote }}
             - name: PIVOT_CLUSTER
               value: {{ default (default "pivot-cluster" .Values.warden.containers.warden.args.cluster) .Values.agentenv.pivotCluster | quote }}
-            {{- if eq $mode "local" }}
+            {{- if eq $localOrchestrator "true" }}
+            {{- if eq $managedAIPool "true" }}
+            - name: AGENTENV_AI_LOCAL_POOL
+              value: "true"
+            {{- end }}
             - name: AGENTENV_LOCAL_NAMESPACE
               value: {{ include "kubecube.agentenvLocalNamespace" . | quote }}
             - name: AGENTENV_LOCAL_CLUSTER
@@ -226,7 +232,7 @@ spec:
             - name: cube-ca
               mountPath: /etc/cube-tls
               readOnly: true
-            {{- if eq $mode "local" }}
+            {{- if eq $localOrchestrator "true" }}
             # Projected and rotated by kubelet at the standard in-cluster path.
             # Only this backend Deployment mounts it; runtime environment Pods
             # are rendered token-less by agentenv (automountServiceAccountToken: false).
@@ -241,7 +247,7 @@ spec:
             items:
               - key: ca.crt
                 path: ca.crt
-        {{- if eq $mode "local" }}
+        {{- if eq $localOrchestrator "true" }}
         - name: agentenv-orchestrator-token
           projected:
             sources:

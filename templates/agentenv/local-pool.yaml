@@ -2,8 +2,9 @@
 The dedicated-namespace pool is part of the local orchestration identity, not of
 AgentEnv as a whole: it exists so a local dedicated_ns or AI working environment
 has somewhere to land, and it is provisioned with a RoleBinding for the
-agentenv-orchestrator ServiceAccount that only local mode renders. Explicit AK/SK
-and local.enabled=false therefore provision no pool at all.
+agentenv-orchestrator ServiceAccount that local mode and the managed-identity
+AI-pool opt-in render. Explicit AK/SK, local.enabled=false and the opt-in off
+therefore provision no pool at all.
 
 Two different things are retained, and they are retained for different reasons:
 
@@ -22,12 +23,12 @@ Two different things are retained, and they are retained for different reasons:
 Disabling the local identity therefore leaves the namespaces (and the data in
 them) in place while removing the orchestrator's ability to act in them; the next
 enable renders the Role and RoleBinding again. This is also why the rendered
-objects are keyed to local mode: outside it there is no ServiceAccount subject
-that would make sense, so no Role is rendered and an existing one is deleted by
-Helm.
+objects are keyed to local orchestration: outside it there is no ServiceAccount
+subject that would make sense, so no Role is rendered and an existing one is
+deleted by Helm.
 */}}
 {{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
-{{- if eq (include "kubecube.agentenvCredentialMode" .) "local" }}
+{{- if eq (include "kubecube.agentenvLocalOrchestrator" .) "true" }}
 {{- $poolCSV := include "kubecube.agentenvLocalNamespacePool" . }}
 {{- $pool := splitList "," $poolCSV }}
 {{- $releaseNS := include "kubecube.namespace" . }}
