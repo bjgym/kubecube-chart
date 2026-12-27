@@ -1,6 +1,8 @@
 # v1.8.3
 
 ## Feature
+- Cube compatibility package 1.1.49-cube.4 keeps the revision 64 frontend
+  alongside the scoped MCP resource reads introduced in 1.1.49-cube.3.
 - Cube compatibility package 1.1.49-cube.3 updates Cube and MCP so tenant
   and project sessions can discover their scope and list selected resources
   within the caller's permissions. It retains the frontend, AgentEnv server,

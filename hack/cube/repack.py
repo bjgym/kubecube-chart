@@ -12,7 +12,7 @@ import tempfile
 import yaml
 
 HERE = Path(__file__).resolve().parent
-VERSION = "1.1.49-cube.3"
+VERSION = "1.1.49-cube.4"
 BASE = HERE / "base/kubecube-1.1.47.tgz"
 BASE_SHA256 = "816ec9022eb44ae1373745356be0a6b615dab1d779837d32d4b7d3e5af89c609"
 

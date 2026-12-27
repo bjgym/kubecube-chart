@@ -3,7 +3,7 @@
 # dependency images and preserves monitoring, logging, and the access mode.
 global:
   images:
-    frontend: docker-hub.gitee.work/gitee-test/frontend:main-b9b59be486@sha256:a3cadbed82b7df5a728cb5a76660d3f4c6a245e4591061a71747ba1153532e94
+    frontend: docker-hub.gitee.work/gitee-test/frontend:main-9fa4e655cf@sha256:c934f6ca9eef4ecece63fe61cf5e9bc05f9ce1c5292cbd2426c79c13a0ea70ce
     kubecube: docker-hub.gitee.work/gitee-test/cube:main-830d75e71@sha256:b2195c9b0ef381c246084bed5deae6f87838693c53a08e96bb6fa26074f6bf94
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
