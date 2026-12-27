@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.57 updates the Parallels ARM64 network policy images to keep
+  permission checks readable on phones and distinguish missing Calico APIs
+  from denied access.
 - Cube compatibility package 1.1.49-cube.2 pins Cube and MCP images that
   respect the session scope when discovering resource groups. Upgrade the
   Cube pivot with the matching `values/envs/cube.yaml` overlay.
