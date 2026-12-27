@@ -1,6 +1,8 @@
 # v1.8.3
 
 ## Feature
+- Chart 1.1.58 keeps long policy names visible when editing them on phones
+  in both the wizard and the form on the Parallels ARM64 test pivot.
 - Chart 1.1.57 updates the Parallels ARM64 network policy images to keep
   permission checks readable on phones and distinguish missing Calico APIs
   from denied access.
