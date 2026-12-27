@@ -13,6 +13,15 @@
   resourcegroups` in group namespaces for the anchor template-policy checks and
   the explicit legacy-anchor migration, plus get and patch on the recorded
   environment resources the migration adopts.
+- remove the retired `resourcegroups.ai` catalogue item and the
+  `resourcegroups/ai` built-in administrator grants with the legacy AI
+  working-environment companion.
+- add the platform-level `changeapprovalpolicies.app.kubecube.io` CRD and
+  `/api/v1/cube/changeapprovalpolicy` API for change-order approval counts per
+  environment; the platform policy governs `ChangeRequest` thresholds only,
+  while session-level `spec.modificationApproval.autoApprovedKinds` chooses
+  resource types that skip modification approval (a same-kind concrete member
+  grant is rejected)
 - embed the session's modification-approval policy in the `AgentSession`
   itself (`spec.modificationApproval`): default action, timeout, allowed request
   tools and default-approved declared group members with tools; the session

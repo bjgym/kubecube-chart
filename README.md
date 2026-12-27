@@ -310,7 +310,7 @@ Member clusters run their own `warden` release. Its webhook configuration is
 updated by that release's own `pre-upgrade` hook, so a pivot upgrade does not
 reach it: upgrade every member's `warden` release after the pivot.
 
-## AI working environments
+## KubeCube Assistant
 
 The optional agentenv component now defaults to bundled PostgreSQL (enabled
 when the component is enabled); when `agentenv.encKey` is empty the chart
@@ -318,7 +318,7 @@ generates a 32-byte key on first install and keeps it through a lookup of the
 existing secret on upgrade. Set `agentenv.encKey` or
 `agentenv.db.existingSecret` when the secret is managed outside Helm.
 
-`agentenv.mcpURL` is the KubeCube platform MCP endpoint injected into the KubeCube Assistant runtime's agent CLI as `KUBECUBE_MCP_URL`. Empty derives it from `agentenv.publicBaseURL`, then the console OAuth host (`kubecube.authConfig.global.host`), each with `/mcp/platform`. It must be reachable from the runtime's cluster; the console nginx serves `/mcp/platform` through the core `kubecube` service.
+`agentenv.mcpURL` is the KubeCube platform MCP endpoint injected into the KubeCube Assistant runtime's agent CLI as `KUBECUBE_PLATFORM_MCP_URL`. Empty derives it from `agentenv.publicBaseURL`, then the console OAuth host (`kubecube.authConfig.global.host`), each with `/mcp/platform`. It must be reachable from the runtime's cluster; the console nginx serves `/mcp/platform` through the core `kubecube` service.
 
 The component also requires `agentenv.cubeServiceAccount.accessKey` and
 `secretKey` (a KubeCube user key) for the platform identity that creates and
@@ -370,14 +370,21 @@ technical snapshot at
 `/control/agent?tab=approvals&approval=modification`; per-session `审批策略`,
 `克隆会话` and (for terminal sessions) `重建会话` live on the session row inside
 a resource group, and the create dialog can configure or inherit a policy.
-Administrator guardrails live in the manager-only `策略` tab. A sandbox session
+The session policy's resource-type switch (`autoApprovedKinds`) chooses which
+workload kinds skip modification approval, while concrete declared members and
+tool limits live in the policy's advanced settings. The manager-only `策略` sidebar entry
+configures only the platform change-order approval counts (`dev`, `staging`,
+`prod`) through `GET`/`PUT /api/v1/cube/changeapprovalpolicy`; the change-order
+policy is stored as the `ChangeApprovalPolicy` singleton `platform` in the
+platform namespace. A sandbox session
 submits a typed request through the MCP endpoint
 (`global.componentsEnable.mcp=true`); a request writes a member cluster only
 through a human approval or an explicit owner pre-approval for a declared group
 member. The feature adds no chart values: guardrail policies are cluster objects
-in the release namespace (`kubecube-system` in the default install), managed
-through the console or `/api/v1/cube/modificationapprovalpolicies`; session
-policies live on their `AgentSession` and are managed through
+in the release namespace (`kubecube-system` in the default install), still
+enforced by the server but no longer managed through the console; manage them
+through `/api/v1/cube/modificationapprovalpolicies`. Session policies live on
+their `AgentSession` and are managed through
 `/api/v1/cube/agentsessions/:namespace/:name/modification-approval`.
 
 ## Enabling the MCP endpoint
