@@ -22,13 +22,13 @@ class CompatibilityGuardTest(unittest.TestCase):
     def test_packaged_identity_and_overlay(self, _):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            wrong = root / "kubecube-1.1.49-cube.6.tgz"
+            wrong = root / "kubecube-1.1.49-cube.7.tgz"
             info = tarfile.TarInfo("kubecube/Chart.yaml")
-            data = b"name: kubecube\nversion: 1.1.49-cube.5\n"
+            data = b"name: kubecube\nversion: 1.1.49-cube.6\n"
             info.size = len(data)
             with tarfile.open(wrong, "w:gz") as archive:
                 archive.addfile(info, io.BytesIO(data))
-            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.6.*Layered"):
+            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.7.*Layered"):
                 preflight.main()
             with patch.object(preflight, "VALUES", root):
                 for folder in ["profiles", "envs"]:
@@ -61,7 +61,7 @@ class CompatibilityGuardTest(unittest.TestCase):
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0",
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65",
                       "kubecube-1.1.49-cube.3", "kubecube-1.1.49-cube.4", "kubecube-1.1.49-cube.5",
-                      "kubecube-1.1.49-cube.6"):
+                      "kubecube-1.1.49-cube.6", "kubecube-1.1.49-cube.7"):
             with self.subTest(chart=chart):
                 helm.return_value = [{**release, "chart": chart}]
                 with self.assertRaisesRegex(SystemExit, "hide-secret"):
@@ -79,7 +79,7 @@ class CompatibilityGuardTest(unittest.TestCase):
             preflight.main()
         self.assertIn("AMD64", err.getvalue())
         command = output.call_args[0][0]
-        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.6.tgz")
+        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.7.tgz")
         self.assertIn("--hide-secret", command)
         self.assertIn("--dry-run=server", command)
         self.assertIn("--reuse-values", command)
@@ -106,21 +106,25 @@ class CompatibilityGuardTest(unittest.TestCase):
     @patch.object(preflight, "check_target")
     @patch.object(preflight, "helm")
     def test_only_successful_checks_allow_continuation(self, helm, _target, _support, _nodes, identity, check):
-        current = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
-                   "chart": "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65", "revision": "64"}
         manifest = yaml.safe_dump({"kind": "Deployment", "spec": {"template": {"spec": {
             "containers": [{"image": "example.invalid/test:v1"}],
         }}}})
-        simulated = {**current, "version": 65, "manifest": manifest}
-        for problem, result in [(None, 0), ("registry connection closed before response (EOF)", 1)]:
-            helm.side_effect = [[current], simulated]
-            check.return_value = problem
-            with patch("sys.stderr", new_callable=io.StringIO) as err:
-                self.assertEqual(preflight.main(), result)
-                if result:
-                    self.assertIn("Layered", err.getvalue())
-            identity.assert_called_with(manifest)
-            check.assert_called_with("example.invalid/test:v1")
+        for chart, revision, version in (
+            ("kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65", "64", 65),
+            ("kubecube-1.1.49-cube.6", "67", 68),
+        ):
+            current = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
+                       "chart": chart, "revision": revision}
+            simulated = {**current, "version": version, "manifest": manifest}
+            for problem, result in [(None, 0), ("registry connection closed before response (EOF)", 1)]:
+                with self.subTest(chart=chart, problem=problem), patch("sys.stderr", new_callable=io.StringIO) as err:
+                    helm.side_effect = [[current], simulated]
+                    check.return_value = problem
+                    self.assertEqual(preflight.main(), result)
+                    if result:
+                        self.assertIn("Layered", err.getvalue())
+                    identity.assert_called_with(manifest)
+                    check.assert_called_with("example.invalid/test:v1")
 
     @patch.object(subprocess, "check_output", side_effect=subprocess.CalledProcessError(1, ["helm"], stderr=b"sensitive"))
     def test_helm_error_omits_output(self, _):
@@ -273,20 +277,21 @@ class AgentEnvTest(unittest.TestCase):
             self.assertIn("aiSourceNamespaces", error.exception.stderr)
 
     def test_cube_preserves_other_templates(self):
-        previous = preflight.HERE / "kubecube-1.1.49-cube.5.tgz"
+        previous = preflight.HERE / "kubecube-1.1.49-cube.6.tgz"
         images = yaml.safe_load((preflight.VALUES / "envs/cube.yaml").read_text())["global"]["images"]
         with tarfile.open(previous) as old, tarfile.open(preflight.CHART) as current:
             self.assertEqual(old.getnames(), current.getnames())
             for path in old.getnames():
                 expected = old.extractfile(path).read()
                 if path == "kubecube/Chart.yaml":
-                    expected = expected.replace(b"version: 1.1.49-cube.5", b"version: 1.1.49-cube.6")
+                    expected = expected.replace(b"version: 1.1.49-cube.6", b"version: 1.1.49-cube.7")
                 elif path == "kubecube/templates/cube-image-pins.yaml":
-                    marker = b'.Values.global.images.kubecube "override" "" "root" .)) "'
-                    self.assertEqual(expected.count(marker), 1)
-                    start = expected.index(marker) + len(marker)
-                    end = expected.index(b'"', start)
-                    expected = expected[:start] + images["kubecube"].encode() + expected[end:]
+                    for image in ("kubecube", "mcp"):
+                        marker = f'.Values.global.images.{image} "override" "" "root" .)) "'.encode()
+                        self.assertEqual(expected.count(marker), 1)
+                        start = expected.index(marker) + len(marker)
+                        end = expected.index(b'"', start)
+                        expected = expected[:start] + images[image].encode() + expected[end:]
                 self.assertTrue(expected == current.extractfile(path).read(), path)
 
     def test_external_secret(self):

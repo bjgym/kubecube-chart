@@ -1,10 +1,16 @@
 # v1.8.3
 
 ## Fix
+- Cube compatibility package 1.1.49-cube.7 expires pending read requests
+  at their deadline and limits `validate_change` to eligible sandbox sessions.
 - Cube compatibility package 1.1.49-cube.6 updates only the Cube image to
   exclude Secrets from resource group counts, matching the member list.
 
 ## Feature
+- Cube compatibility package 1.1.49-cube.7 adds human-reviewed Deployment
+  creation and deletion requests for tenant sessions. Before the Helm upgrade,
+  run `hack/cube/upgrade-deployment-tools.py --apply` to extend the tool name
+  enums in five existing CRDs. Follow the [Cube upgrade steps](README.md#upgrading-the-existing-cube-cluster).
 - Chart 1.1.60 and Cube compatibility package 1.1.49-cube.5 support additional
   source workspaces for the managed AI pool via `agentenv.local.aiSourceNamespaces`.
   The list defaults to empty. The Cube overlay enables `mesh-runtime` alongside

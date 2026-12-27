@@ -126,8 +126,9 @@ component value. Replace the `xx` kubeconfig examples for fresh installs.
 
 ### Upgrading the existing Cube cluster
 
-Use this command only for the existing `kubecube-system/kubecube` release on chart 1.1.48, 1.1.49-cube.1, 1.1.49-cube.2, 1.1.49-cube.2.wp5.ai.d9bf7b0, 1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65, 1.1.49-cube.3, 1.1.49-cube.4, 1.1.49-cube.5 or 1.1.49-cube.6 at revision 59 or later.
-The 1.1.49-cube.6 compatibility package preserves the revision 59 approval catalogue, audit and browser runtimes, OCI tool catalogue and existing Role in `mesh-runtime`. The latter includes access to workload resources, storage and network configuration. Other namespaces keep the narrower shared runtime grant.
+Use this command only for the existing `kubecube-system/kubecube` release at revision 59 or later.
+Supported source charts are 1.1.48, 1.1.49-cube.1 through 1.1.49-cube.7, 1.1.49-cube.2.wp5.ai.d9bf7b0 and 1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65.
+The 1.1.49-cube.7 compatibility package preserves the revision 59 approval catalogue, audit and browser runtimes, OCI tool catalogue and existing Role in `mesh-runtime`. The latter includes access to workload resources, storage and network configuration. Other namespaces keep the narrower shared runtime grant.
 The Cube overlay pins Cube, MCP, Frontend, AgentEnv and the tool exporter by tag and OCI manifest digest (Linux AMD64). It updates the frontend and AgentEnv server for runtime template selection and pins the tool exporter separately via `agentenv.toolsInitImage`. The package rejects a conflicting resolved image, including a retained component override. Apply the matching Cube overlay last. Keep the unrelated local netmgmt image available on every eligible node.
 To update the pins, verify the published digests, edit the overlay, bump the compatibility version in `hack/cube/repack.py` and update preflight and tests. Run `python3 hack/cube/repack.py` with PyYAML and patch available. The archive under `hack/cube/base/` is a build input only. Use the generated archive for upgrades.
 The parent chart has empty defaults and requires `--reuse-values` to retain the cluster configuration.
@@ -172,6 +173,12 @@ for other environments. A registry result for linux/amd64 says nothing about
 scheduling on ARM-only nodes.
 The preflight verifies the chart and revision, service identity references,
 target namespaces and Linux AMD64 images from a server-side dry run.
+This upgrade skips Helm hooks. After preflight, run the schema update below
+with the same `KUBECONFIG` and `EXPECTED_CUBE_CONTEXT` before upgrading the release.
+It adds `request_create_deployment` to the tool name enums in five existing
+CRDs in `app.kubecube.io` (AgentPermission, AgentSession, ModificationApprovalPolicy,
+ModificationRequest and PermissionRequest). The operator needs permission to
+patch these CRDs. The schema update is separate from Helm's atomic rollback.
 Verify key validity and authorization by creating a shared test runtime, waiting
 for its AgentEnv status to reach `running`, then deleting it.
 The upgrade runs only if all checks pass.
@@ -180,12 +187,18 @@ The upgrade runs only if all checks pass.
 export KUBECONFIG="$HOME/.kube/config.cube"
 export EXPECTED_CUBE_CONTEXT='replace-with-independently-reviewed-context'
 python3 kubecube-chart/hack/cube/preflight.py &&
-helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.49-cube.6.tgz \
+python3 kubecube-chart/hack/cube/upgrade-deployment-tools.py --apply &&
+helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.49-cube.7.tgz \
   --namespace kubecube-system --kube-context "$EXPECTED_CUBE_CONTEXT" --reuse-values \
   -f kubecube-chart/values/profiles/pivot-full.yaml \
   -f kubecube-chart/values/envs/cube.yaml \
   --no-hooks --atomic --timeout 20m
 ```
+
+After rollout, refresh the MCP connection and check `tools/list` for a tenant
+session configured with `request_create_deployment` and `request_delete_workload`.
+Each Deployment action needs its own human approval. A temporary read grant
+does not authorize either operation.
 
 ## Install pivot cluster
 
