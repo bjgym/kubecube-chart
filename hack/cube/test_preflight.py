@@ -230,6 +230,31 @@ class AgentEnvTest(unittest.TestCase):
                         preflight.check_agentenv(manifest)
 
     def test_managed_identity_and_namespace_grants(self):
+        expected_rules = [
+            {"apiGroups": [""], "resources": ["services", "configmaps", "secrets", "persistentvolumeclaims"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": [""], "resources": ["pods"], "verbs": ["get", "list"]},
+            {"apiGroups": [""], "resources": ["pods/proxy"], "verbs": ["get", "create", "update"]},
+            {"apiGroups": ["apps"], "resources": ["deployments", "statefulsets", "daemonsets"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": ["batch"], "resources": ["jobs"], "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": ["networking.k8s.io"], "resources": ["networkpolicies", "ingresses"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": ["app.kubecube.io"], "resources": ["agentenvironments"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": ["app.kubecube.io"], "resources": ["resourcegroups"], "verbs": ["get", "list"]},
+        ]
+        # The revision 59 compatibility package preserves only mesh-runtime's
+        # expanded grant. Other namespaces retain their original cleanup role.
+        cleanup_rules = [
+            {"apiGroups": ["app.kubecube.io"], "resources": ["agentenvironments"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": [""], "resources": ["pods"], "verbs": ["list"]},
+            {"apiGroups": [""], "resources": ["pods/proxy"], "verbs": ["get", "create", "update"]},
+            {"apiGroups": [""], "resources": ["secrets", "configmaps"], "verbs": ["delete"]},
+            {"apiGroups": ["apps"], "resources": ["deployments"], "verbs": ["delete"]},
+            {"apiGroups": ["networking.k8s.io"], "resources": ["networkpolicies"], "verbs": ["delete"]},
+        ]
         for chart in (preflight.CHART, preflight.VALUES.parent):
             for namespaces in (["mesh-runtime"], ["mesh-runtime", "second"], ["second"], []):
                 with self.subTest(chart=chart, namespaces=namespaces):
@@ -252,6 +277,9 @@ class AgentEnvTest(unittest.TestCase):
                         self.assertCountEqual([o["metadata"]["namespace"] for o in objects], namespaces)
                         for obj in objects:
                             self.assertEqual(obj["metadata"]["name"], user)
+                            if kind == "Role":
+                                compat = chart == preflight.CHART and obj["metadata"]["namespace"] != "mesh-runtime"
+                                self.assertEqual(obj["rules"], cleanup_rules if compat else expected_rules)
                             if kind == "RoleBinding":
                                 self.assertEqual(obj["subjects"][0]["name"], user)
                                 self.assertEqual(obj["roleRef"]["kind"], "Role")

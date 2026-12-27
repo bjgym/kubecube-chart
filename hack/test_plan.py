@@ -34,14 +34,14 @@ class PlanTest(unittest.TestCase):
     def test_roles(self):
         with self.assertRaisesRegex(ValueError, "global.nodeIP"):
             plan.plan([], "default", "kubecube")
-        core = self.preview("pivot-core")
-        self.assertIn("http://172.16.233.142:30080", core)
+        core = self.preview("pivot-core", {"global": {"nodeIP": "192.0.2.10"}})
+        self.assertIn("http://192.0.2.10:30080", core)
         self.assertIn("pivot-managed", core)
         self.assertNotIn("member registration", core)
         full = self.preview("pivot-full", {
             "frontend": {"tls": {"enabled": True, "secretName": "tls", "httpsNodePort": 30678}},
-            "global": {"storageClass": "fast"}, "agentenv": {"db": {"storageClassName": "slow"}}})
-        self.assertIn("https://172.16.233.142:30678", full)
+            "global": {"nodeIP": "192.0.2.10", "storageClass": "fast"}, "agentenv": {"db": {"storageClassName": "slow"}}})
+        self.assertIn("https://192.0.2.10:30678", full)
         self.assertIn("member registration", full)
         self.assertIn("pivot-full.yaml", full)
         self.assertIn("Postgres storage slow", full)

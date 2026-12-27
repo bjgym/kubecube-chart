@@ -78,9 +78,13 @@ agentenv:
       oci:
         repository: docker-hub.gitee.work/gitee-test/agentenv-mise
         digest: sha256:7c3becf24ab2ab63e6eb45114ff324c510feaa3f55464d6635cc10a09132cfbd
+        existingSecret: ''
       importClaim: ''
       importFile: ''
     allowOnDemand: true
+    egress:
+      allowPublic: true
+      policy: curated-v1
     upstreams: []
     memberGatewayURL: ''
     presets: []

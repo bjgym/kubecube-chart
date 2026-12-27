@@ -37,6 +37,14 @@
   before running `helm upgrade`. Verify that 智能体环境 includes LLM配置.
 
 ## Fix
+- Chart 1.1.56 updates the default frontend to v1.3.17-multi, AgentEnv to
+  v0.1.16, and envd and the Ubuntu runtime to v0.1.5. The Cube overlay keeps
+  its verified digests and compatibility package.
+- Grant the AgentEnv shared-runtime Role the minimal permissions for Services,
+  ConfigMaps, Secrets, PVCs, Pods, `pods/proxy`, workloads (Deployments,
+  StatefulSets, DaemonSets, Jobs), NetworkPolicies, Ingresses,
+  AgentEnvironments and ResourceGroup reads across
+  `agentenv.cubeServiceAccount.sharedNamespaces`
 - Chart 1.1.42 merges the AgentEnv local-orchestrator identity work with the
   Helm-provisioned identity and embedded tool source: with
   `agentenv.cubeServiceAccount.create` enabled and no supplied credentials the

@@ -61,26 +61,31 @@ metadata:
   name: {{ $user }}
   namespace: {{ $ns | quote }}
 rules:
-  - apiGroups: ["app.kubecube.io"]
-    resources: ["agentenvironments"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps", "secrets", "persistentvolumeclaims"]
     verbs: ["get", "create", "patch", "delete"]
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["list"]
+    verbs: ["get", "list"]
   - apiGroups: [""]
     resources: ["pods/proxy"]
     # envd uses GET for health, POST for execution and PUT to write seed files.
     verbs: ["get", "create", "update"]
-  # The TTL reaper deletes the resources recorded by the shared runtime.
-  - apiGroups: [""]
-    resources: ["secrets", "configmaps"]
-    verbs: ["delete"]
   - apiGroups: ["apps"]
-    resources: ["deployments"]
-    verbs: ["delete"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "create", "patch", "delete"]
   - apiGroups: ["networking.k8s.io"]
-    resources: ["networkpolicies"]
-    verbs: ["delete"]
+    resources: ["networkpolicies", "ingresses"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["app.kubecube.io"]
+    resources: ["agentenvironments"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["app.kubecube.io"]
+    resources: ["resourcegroups"]
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

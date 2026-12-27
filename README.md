@@ -505,6 +505,12 @@ Helm creates one KubeCube User without a login password, a Key and the
 and rendered manifests as confidential. Helm's `--hide-secret` does not redact
 custom Key resources. Keep their contents out of logs and Git.
 
+In the standard chart, each namespace in `agentenv.cubeServiceAccount.sharedNamespaces`
+grants the managed identity access to runtime workloads, Secrets, storage and
+network resources, plus Pod proxy access and read access to ResourceGroups.
+Reserve these namespaces for shared runtimes. The Cube compatibility package
+keeps its existing namespace-specific grants as described above.
+
 To manage credentials and RBAC externally, set
 `agentenv.cubeServiceAccount.existingSecret` to the name of a Secret in the release
 namespace containing `CUBE_SERVICE_ACCESS_KEY` and `CUBE_SERVICE_SECRET_KEY`.
