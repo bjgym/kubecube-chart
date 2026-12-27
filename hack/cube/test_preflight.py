@@ -22,13 +22,13 @@ class CompatibilityGuardTest(unittest.TestCase):
     def test_packaged_identity_and_overlay(self, _):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            wrong = root / "kubecube-1.1.47.tgz"
+            wrong = root / "kubecube-1.1.49-cube.1.tgz"
             info = tarfile.TarInfo("kubecube/Chart.yaml")
             data = b"name: kubecube\nversion: 1.1.46\n"
             info.size = len(data)
             with tarfile.open(wrong, "w:gz") as archive:
                 archive.addfile(info, io.BytesIO(data))
-            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.47.*Layered"):
+            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.1.*Layered"):
                 preflight.main()
             with patch.object(preflight, "VALUES", root):
                 for folder in ["profiles", "envs"]:
@@ -48,15 +48,15 @@ class CompatibilityGuardTest(unittest.TestCase):
     @patch.object(preflight, "helm")
     def test_release_guard(self, helm, _):
         release = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
-                   "chart": "kubecube-1.1.47", "revision": "32"}
+                   "chart": "kubecube-1.1.49-cube.1", "revision": "59"}
         for change in [{"status": "failed"}, {"namespace": "other"}, {"name": "other"},
-                       {"revision": "bad"}, {"revision": 31}, {"chart": "kubecube-1.1.46"}]:
+                       {"revision": "bad"}, {"revision": 58}, {"chart": "kubecube-1.1.46"}]:
             helm.return_value = [{**release, **change}]
             with self.assertRaisesRegex(SystemExit, "Layered"):
                 preflight.main()
             self.assertEqual(helm.call_count, 1)
             helm.reset_mock()
-        helm.return_value = [release]
+        helm.return_value = [{**release, "chart": "kubecube-1.1.48"}]
         with self.assertRaisesRegex(SystemExit, "hide-secret"):
             preflight.main()
         self.assertEqual(helm.call_count, 1)
@@ -64,9 +64,9 @@ class CompatibilityGuardTest(unittest.TestCase):
     @patch.object(subprocess, "check_output")
     def test_dry_run_and_pinned_context(self, output):
         release = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
-                   "chart": "kubecube-1.1.47", "revision": 32}
+                   "chart": "kubecube-1.1.49-cube.1", "revision": 59}
         output.side_effect = ["reviewed", json.dumps([release]), "--atomic --dry-run --hide-secret",
-                              b"arm64", json.dumps({**release, "version": 32, "manifest": "sensitive"})]
+                              b"arm64", json.dumps({**release, "version": 59, "manifest": "sensitive"})]
         with self.assertRaisesRegex(SystemExit, "dry-run.*Layered"), patch("sys.stderr", new_callable=io.StringIO) as err:
             preflight.main()
         self.assertIn("AMD64", err.getvalue())
@@ -74,6 +74,7 @@ class CompatibilityGuardTest(unittest.TestCase):
         self.assertIn("--hide-secret", command)
         self.assertIn("--dry-run=server", command)
         self.assertIn("--reuse-values", command)
+        self.assertIn("--no-hooks", command)
         self.assertEqual(command[command.index("--kube-context")+1], "reviewed")
         self.assertIn("pivot-full.yaml", command[command.index("-f")+1])
         self.assertIn("cube.yaml", command[command.index("-f")+3])
@@ -97,11 +98,11 @@ class CompatibilityGuardTest(unittest.TestCase):
     @patch.object(preflight, "helm")
     def test_only_successful_checks_allow_continuation(self, helm, _target, _support, _nodes, identity, check):
         current = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
-                   "chart": "kubecube-1.1.47", "revision": "32"}
+                   "chart": "kubecube-1.1.49-cube.1", "revision": "59"}
         manifest = yaml.safe_dump({"kind": "Deployment", "spec": {"template": {"spec": {
             "containers": [{"image": "example.invalid/test:v1"}],
         }}}})
-        simulated = {**current, "version": 33, "manifest": manifest}
+        simulated = {**current, "version": 60, "manifest": manifest}
         for problem, result in [(None, 0), ("registry connection closed before response (EOF)", 1)]:
             helm.side_effect = [[current], simulated]
             check.return_value = problem
@@ -149,6 +150,52 @@ def render_tool_source(chart, *options):
         "--show-only", "templates/agentenv/tool-source.yaml",
         *options,
     ], text=True, stderr=subprocess.PIPE)
+
+
+class ImagePinsTest(unittest.TestCase):
+    @patch.object(subprocess, "run")
+    def test_inspect_uses_immutable_digest(self, run):
+        run.return_value = subprocess.CompletedProcess(
+            ["skopeo"], 0, stdout=b'{"os":"linux","architecture":"amd64"}')
+        digest = "@sha256:" + "a" * 64
+        self.assertIsNone(preflight.check("example.invalid:5000/test/cube:old" + digest))
+        self.assertEqual(run.call_args[0][0][-1], "docker://example.invalid:5000/test/cube" + digest)
+
+    def test_five_pins_and_reused_overrides(self):
+        root = preflight.VALUES.parent
+        overlay = yaml.safe_load((preflight.VALUES / "envs/cube.yaml").read_text())
+        pins = overlay["global"]["images"]
+        expected = {"kubecube": "kubecube", "kubecube-mcp": "mcp", "frontend": "frontend",
+                    "agentenv": "agentenv", "agentenv-tools": "agentenv"}
+        for chart in (preflight.CHART, root):
+            with self.subTest(chart=chart), tempfile.TemporaryDirectory() as directory:
+                reused = Path(directory) / "old.yaml"
+                reused.write_text(yaml.safe_dump({
+                    "frontend": {"image": "localhost/old:v1"},
+                    "agentenv": {"image": "localhost/old:v1", "toolsInitImage": "localhost/old:v1"},
+                    "global": {"images": {key: "localhost/old:v1" for key in expected.values()}},
+                }))
+                args = ["helm", "template", "kubecube", str(chart), "-n", "kubecube-system",
+                        "-f", str(root / "values.yaml"), "-f", str(reused),
+                        "-f", str(preflight.VALUES / "profiles/pivot-full.yaml"),
+                        "-f", str(preflight.VALUES / "envs/cube.yaml")]
+                docs = yaml.safe_load_all(subprocess.check_output(args, stderr=subprocess.PIPE))
+                images = {}
+                for doc in docs:
+                    if not doc or doc["kind"] != "Deployment":
+                        continue
+                    name = doc["metadata"]["name"]
+                    if name in expected:
+                        field = "initContainers" if name == "agentenv-tools" else "containers"
+                        images[name] = doc["spec"]["template"]["spec"][field][0]["image"]
+                self.assertEqual(images, {name: pins[key] for name, key in expected.items()})
+                for image in images.values():
+                    self.assertRegex(image, r"^docker-hub\.gitee\.work/gitee-test/\w+:main-[a-f0-9]+@sha256:[a-f0-9]{64}$")
+                if chart == preflight.CHART:
+                    for key in ("frontend.image", "agentenv.image", "global.images.kubecube", "global.images.mcp"):
+                        result = subprocess.run(args + ["--set", key + "=localhost/old:v1"], capture_output=True)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(b"image differs from the package", result.stderr)
 
 
 class NetworkProfileTest(unittest.TestCase):
@@ -244,14 +291,18 @@ def tool_source_config(egress=None, **overrides):
 
 
 class ToolSourceTest(unittest.TestCase):
-    def test_cube_values_keep_legacy_v1_and_amd64(self):
-        manifest = render_tool_source(preflight.VALUES.parent)
-        config = preflight.tool_source_config(manifest)
-        self.assertEqual(config["bootstrap"]["source"], "")
-        self.assertEqual(config["bootstrap"]["platforms"], ["linux/amd64"])
-        self.assertEqual(config["bootstrap"]["oci"]["repository"], "")
-        self.assertEqual(config["bootstrap"]["oci"]["digest"], "")
-        self.assertIn("v1", preflight.check_tool_source(manifest))
+    def test_cube_preserves_published_oci_catalog(self):
+        for chart in (preflight.CHART, preflight.VALUES.parent):
+            manifest = render_tool_source(chart)
+            config = preflight.tool_source_config(manifest)
+            boot = config["bootstrap"]
+            self.assertEqual(boot["source"], "oci")
+            self.assertEqual(boot["platforms"], ["linux/amd64"])
+            self.assertEqual(boot["catalog"], "cube-m2-amd64-v1")
+            self.assertEqual(boot["oci"]["repository"], "docker-hub.gitee.work/gitee-test/agentenv-mise")
+            self.assertRegex(boot["oci"]["digest"], preflight.OCI_DIGEST)
+            self.assertFalse(config.get("presets"))
+            self.assertIn("oci", preflight.check_tool_source(manifest))
 
     def test_explicit_v2_oci_render(self):
         manifest = render_tool_source(

@@ -14,7 +14,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 VALUES = HERE.parents[1] / "values"
-CHART = HERE / "kubecube-1.1.47.tgz"
+CHART = HERE / "kubecube-1.1.49-cube.1.tgz"
 MANAGED_SECRET = "agentenv-orchestrator-keys"
 SUPPORTED_PLATFORMS = ("linux/amd64", "linux/arm64")
 CUBE_PLATFORMS = ("linux/amd64",)
@@ -86,6 +86,11 @@ def images(release):
 
 
 def check(ref):
+    # Kubernetes accepts tag@digest. Skopeo accepts the digest alone.
+    path, separator, digest = ref.partition("@")
+    if separator:
+        repository, slash, image = path.rpartition("/")
+        ref = repository + slash + image.split(":", 1)[0] + "@" + digest
     result = subprocess.run(
         ["skopeo", "--command-timeout", "25s", "--override-os", "linux",
          "--override-arch", "amd64", "inspect", "--config", "docker://" + ref],
@@ -271,10 +276,10 @@ def check_target():
             if not metadata.isfile() or metadata.size > 1024 * 1024:
                 raise ValueError()
             packaged = yaml.safe_load(archive.extractfile(metadata))
-            if packaged["name"] != "kubecube" or packaged["version"] != "1.1.47":
+            if packaged["name"] != "kubecube" or packaged["version"] != "1.1.49-cube.1":
                 raise ValueError()
     except (OSError, tarfile.TarError, EOFError, KeyError, ValueError, TypeError, yaml.YAMLError):
-        sys.exit("Expected the kubecube 1.1.47 compatibility package. " + GUIDE)
+        sys.exit("Expected the kubecube 1.1.49-cube.1 compatibility package. " + GUIDE)
     try:
         full = yaml.safe_load(profile.read_text(encoding="utf-8"))
         cube = yaml.safe_load(overlay.read_text(encoding="utf-8"))
@@ -295,13 +300,13 @@ def main():
         sys.exit("Expected a deployed kubecube release in kubecube-system. " + GUIDE)
     current = releases[0]
     if (current.get("name") != "kubecube" or current.get("namespace") != "kubecube-system"
-            or current.get("chart") != CHART.stem):
-        sys.exit("Expected kubecube-1.1.47 on kubecube-system/kubecube. " + GUIDE)
+            or current.get("chart") not in {"kubecube-1.1.48", CHART.stem}):
+        sys.exit(f"Expected kubecube-1.1.48 or {CHART.stem} on kubecube-system/kubecube. " + GUIDE)
     raw_revision = str(current.get("revision", ""))
-    if not raw_revision.isdecimal() or int(raw_revision) < 32:
-        sys.exit("Expected kubecube-1.1.47 revision >= 32. " + GUIDE)
+    if not raw_revision.isdecimal() or int(raw_revision) < 59:
+        sys.exit("Expected Cube revision >= 59. " + GUIDE)
     revision = int(raw_revision)
-    print(f"Current chart {CHART.stem}, revision {revision}")
+    print(f"Current chart {current['chart']}, revision {revision}")
     check_helm_support()
     warn_architecture()
 
@@ -310,7 +315,7 @@ def main():
         "upgrade", "kubecube", str(CHART), "--reuse-values",
         "-f", str(VALUES / "profiles/pivot-full.yaml"),
         "-f", str(VALUES / "envs/cube.yaml"),
-        "--atomic", "--timeout", "20m", "--dry-run=server", "--hide-secret",
+        "--no-hooks", "--atomic", "--timeout", "20m", "--dry-run=server", "--hide-secret",
     )
     if (not isinstance(release, dict) or release.get("version") != revision + 1
             or release.get("name") != "kubecube" or release.get("namespace") != "kubecube-system"

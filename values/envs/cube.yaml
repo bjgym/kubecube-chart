@@ -3,20 +3,22 @@
 # dependency images and preserves monitoring, logging, and the access mode.
 global:
   images:
-    frontend: frontend:v1.3.12-multi
-    kubecube: cube:x52-amd64-8b8d8e38
+    frontend: docker-hub.gitee.work/gitee-test/frontend:main-a7f5461e6b@sha256:01f5812fa93da5e5bbd7352439fbb7631aac4fb446fdc2a2f80c5bd0e9d0a167
+    kubecube: docker-hub.gitee.work/gitee-test/cube:main-1adc6a27b@sha256:57425e28ba00c85c2f4a5287242ac69e95863e33c5c85a44953a9a97a7846dc1
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
-    audit: audit:v1.2.0
+    audit: audit:cube-cb-1ef21467-amd64
     webconsole: webconsole:v1.3.0
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.1
-    mcp: mcp:x52-amd64-8b8d8e38
-    agentenv: agentenv:v0.1.10
-    envd: agentenv-envd:v0.1.4
+    mcp: docker-hub.gitee.work/gitee-test/mcp:main-1adc6a27b@sha256:03317e8e851a956dfc537bb991beffc0108312514136a0c035673e3fc1f297e4
+    agentenv: docker-hub.gitee.work/gitee-test/agentenv:main-dbcff623a@sha256:d272ecfc907cf459888f0de0acfc36ba769349a44995c18eb36b9b883ff7b6a7
+    envd: agentenv-envd:cube-cb-1ef21467-amd64
     agentenvBrowser: agentenv-browser:v0.1.0
-    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.4
+    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:cube-cb-1ef21467-amd64
+    agentenvRuntimeWork: agentenv-runtime-work:cube-cb-1ef21467-amd64
+    agentenvRuntimeCodeBrowser: agentenv-runtime-code-browser:cube-cb-1ef21467-amd64
     agentenvPostgres: postgres:16-alpine
     agentenvCoreDNS: coredns:v1.11.1
     agentenvGit: git:2.45.2
@@ -43,7 +45,13 @@ global:
 # and any previous policy profile carried forward by Helm.
 netmgmt:
   policyProfile: calico
+# Clear legacy component overrides when Helm merges the previous release.
+frontend:
+  image: ""
 agentenv:
+  image: ""
+  toolsInitImage: ""
+  toolsRuntimeImage: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.5
   local:
     aiPoolWithManagedIdentity: true
   cubeServiceAccount:
@@ -62,33 +70,20 @@ agentenv:
       size: 50Gi
     bootstrap:
       mode: online
-      # Keep the legacy v1 presets until a verified OCI index digest is published.
-      source: ''
+      # Preserve the verified Cube OCI catalogue across pivot-full upgrades.
+      source: oci
       platforms:
         - linux/amd64
-      catalog: default-v1
+      catalog: cube-m2-amd64-v1
+      oci:
+        repository: docker-hub.gitee.work/gitee-test/agentenv-mise
+        digest: sha256:7c3becf24ab2ab63e6eb45114ff324c510feaa3f55464d6635cc10a09132cfbd
       importClaim: ''
       importFile: ''
     allowOnDemand: true
     upstreams: []
     memberGatewayURL: ''
-    presets:
-    - java@temurin-17
-    - java@temurin-21
-    - maven@3.9
-    - gradle@8.14
-    - node@22
-    - node@24
-    - python@3.12
-    - python@3.13
-    - go@1.25
-    - go@1.26
-    - npm@10.9.9
-    - pnpm@11.29.1
-    - yarn@4.18.1
-    - kotlin@2.1.21
-    - scala@3.3.9
-    - ant@1.10.15
+    presets: []
 kubecube:
   env:
     wardenRegisterModeEnable: 'false'

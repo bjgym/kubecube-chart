@@ -1,0 +1,130 @@
+--- a/templates/agentenv/deployment.yaml
++++ b/templates/agentenv/deployment.yaml
+@@ -69,4 +69,10 @@
+               containerPort: {{ .Values.agentenv.llmProxyPort | default 8081 | int }}
+           env:
++            - name: AGENTENV_BROWSER_DRAFT_URL
++              value: {{ default "" .Values.agentenv.browserDraftURL | quote }}
++            - name: AGENTENV_WORK_IMAGE
++              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvRuntimeWork "override" "" "root" .) | quote }}
++            - name: AGENTENV_CODE_BROWSER_IMAGE
++              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvRuntimeCodeBrowser "override" "" "root" .) | quote }}
+             - name: AGENTENV_NAMESPACE
+               value: {{ template "kubecube.namespace" . }}
+@@ -82,8 +88,4 @@
+               value: {{ default (default "pivot-cluster" .Values.warden.containers.warden.args.cluster) .Values.agentenv.pivotCluster | quote }}
+             {{- if eq $localOrchestrator "true" }}
+-            {{- if eq $managedAIPool "true" }}
+-            - name: AGENTENV_AI_LOCAL_POOL
+-              value: "true"
+-            {{- end }}
+             - name: AGENTENV_LOCAL_NAMESPACE
+               value: {{ include "kubecube.agentenvLocalNamespace" . | quote }}
+@@ -96,4 +98,8 @@
+             - name: AGENTENV_POOL_PROXY_SOURCE_CIDRS
+               value: {{ $proxyCIDRs | quote }}
++            {{- end }}
++            {{- if eq $managedAIPool "true" }}
++            - name: AGENTENV_AI_LOCAL_POOL
++              value: "true"
+             {{- end }}
+             {{- end }}
+--- a/templates/agentenv/identity.yaml
++++ b/templates/agentenv/identity.yaml
+@@ -62,4 +62,30 @@
+   namespace: {{ $ns | quote }}
+ rules:
++{{- if eq $ns "mesh-runtime" }}
++  - apiGroups: [""]
++    resources: ["services", "configmaps", "secrets", "persistentvolumeclaims"]
++    verbs: ["get", "create", "patch", "delete"]
++  - apiGroups: [""]
++    resources: ["pods"]
++    verbs: ["get", "list"]
++  - apiGroups: [""]
++    resources: ["pods/proxy"]
++    verbs: ["get", "create", "update"]
++  - apiGroups: ["apps"]
++    resources: ["deployments", "statefulsets", "daemonsets"]
++    verbs: ["get", "create", "patch", "delete"]
++  - apiGroups: ["batch"]
++    resources: ["jobs"]
++    verbs: ["get", "create", "patch", "delete"]
++  - apiGroups: ["networking.k8s.io"]
++    resources: ["networkpolicies", "ingresses"]
++    verbs: ["get", "create", "patch", "delete"]
++  - apiGroups: ["app.kubecube.io"]
++    resources: ["agentenvironments"]
++    verbs: ["get", "create", "patch", "delete"]
++  - apiGroups: ["app.kubecube.io"]
++    resources: ["resourcegroups"]
++    verbs: ["get", "list"]
++{{- else }}
+   - apiGroups: ["app.kubecube.io"]
+     resources: ["agentenvironments"]
+@@ -82,4 +108,5 @@
+     resources: ["networkpolicies"]
+     verbs: ["delete"]
++{{- end }}
+ ---
+ apiVersion: rbac.authorization.k8s.io/v1
+--- a/templates/agentenv/tool-source.yaml
++++ b/templates/agentenv/tool-source.yaml
+@@ -124,5 +124,5 @@
+       containers:
+         - name: agentenv-tools
+-          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvRuntimeUbuntu "override" "" "root" .) | quote }}
++          image: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvRuntimeUbuntu "override" .Values.agentenv.toolsRuntimeImage "root" .) | quote }}
+           imagePullPolicy: IfNotPresent
+           command: ["/opt/tool-source/agentenv", "--tool-source"]
+--- a/templates/kubecube/auth-mapping-configmap.yaml
++++ b/templates/kubecube/auth-mapping-configmap.yaml
+@@ -85,5 +85,17 @@
+         levels: [tenant, project]
+       changerequests.manage:
+-        resources: "changerequests;changerequests/status"
++        resources: "changerequests;changerequests/status;changerequests/approvals;changerequests/cancel;changerequests/land"
++        levels: [tenant, project]
++      # Approving, cancelling and landing a change request are separate duties.
++      # The granular items grant one action each; changerequests.manage keeps
++      # covering all of them so existing administrator bindings still work.
++      changerequests.approve:
++        resources: "changerequests/approvals"
++        levels: [tenant, project]
++      changerequests.cancel:
++        resources: "changerequests/cancel"
++        levels: [tenant, project]
++      changerequests.land:
++        resources: "changerequests/land"
+         levels: [tenant, project]
+       agentpermissions.manage:
+--- a/templates/kubecube/rbac/buildin/platform-admin-ag.yaml
++++ b/templates/kubecube/rbac/buildin/platform-admin-ag.yaml
+@@ -1404,4 +1404,7 @@
+       - changerequests
+       - changerequests/status
++      - changerequests/approvals
++      - changerequests/cancel
++      - changerequests/land
+     verbs:
+       - get
+--- a/templates/kubecube/rbac/buildin/project-admin-ag.yaml
++++ b/templates/kubecube/rbac/buildin/project-admin-ag.yaml
+@@ -845,4 +845,7 @@
+       - changerequests
+       - changerequests/status
++      - changerequests/approvals
++      - changerequests/cancel
++      - changerequests/land
+     verbs:
+       - get
+--- a/templates/kubecube/rbac/buildin/tenant-admin-ag.yaml
++++ b/templates/kubecube/rbac/buildin/tenant-admin-ag.yaml
+@@ -845,4 +845,7 @@
+       - changerequests
+       - changerequests/status
++      - changerequests/approvals
++      - changerequests/cancel
++      - changerequests/land
+     verbs:
+       - get
