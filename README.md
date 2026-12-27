@@ -673,6 +673,8 @@ plus `/api/v1/agentenv/mcp/group` when the agentenv component is enabled. The
 current cube advertises the unified `/mcp` endpoint and uses the internal URL
 below for execution.
 
+To enable the application centre gateway workflow, enable both `global.componentsEnable.mcp` and `global.componentsEnable.agentenv`. Update the AgentSession CRD with the bundled schema first. Deploy the matching AgentEnv, Cube and kubecube-mcp images before the frontend. Verify that the session preview returns `spec.agentEnvGateway` selections under `agentEnvGateway`, then check `tools/list` on `/mcp` with a newly issued session. The new field is optional. Existing single-environment tokens and PATs continue to use their original AgentEnv URLs. External proxies should allow 4 MiB requests and a read timeout of at least 370 seconds.
+
 The internal cube-to-agentenv environment call uses a separate credential and a
 separate address. `agentenv.internalMCPURL` (empty derives
 `http://agentenv.<namespace>.svc.cluster.local:8080/mcp/internal/environment`)

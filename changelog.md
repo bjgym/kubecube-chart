@@ -10,6 +10,7 @@
   exclude Secrets from resource group counts, matching the member list.
 
 ## Feature
+- Chart 1.1.61 ships the optional AgentSession `spec.agentEnvGateway` field. The console proxy accepts 4 MiB MCP requests and allows five-minute environment commands to return their results.
 - Cube compatibility package 1.1.49-cube.7 adds human-reviewed Deployment
   creation and deletion requests for tenant sessions. Before the Helm upgrade,
   run `hack/cube/upgrade-deployment-tools.py --apply` to extend the tool name
