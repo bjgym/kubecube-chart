@@ -127,9 +127,9 @@ component value. Replace the `xx` kubeconfig examples for fresh installs.
 ### Upgrading the existing Cube cluster
 
 Use this command only for the existing `kubecube-system/kubecube` release at revision 59 or later.
-Supported source charts are 1.1.48, 1.1.49-cube.1 through 1.1.49-cube.7, 1.1.49-cube.2.wp5.ai.d9bf7b0 and 1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65.
-The 1.1.49-cube.7 compatibility package preserves the revision 59 approval catalogue, audit and browser runtimes, OCI tool catalogue and existing Role in `mesh-runtime`. The latter includes access to workload resources, storage and network configuration. Other namespaces keep the narrower shared runtime grant.
-The Cube overlay pins Cube, MCP, Frontend, AgentEnv and the tool exporter by tag and OCI manifest digest (Linux AMD64). It updates the frontend and AgentEnv server for runtime template selection and pins the tool exporter separately via `agentenv.toolsInitImage`. The package rejects a conflicting resolved image, including a retained component override. Apply the matching Cube overlay last. Keep the unrelated local netmgmt image available on every eligible node.
+Supported source charts are 1.1.48, 1.1.49-cube.1 through 1.1.49-cube.8, 1.1.49-cube.2.wp5.ai.d9bf7b0 and 1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65.
+The 1.1.49-cube.8 compatibility package preserves the revision 59 approval catalogue, audit and browser runtimes, OCI tool catalogue and existing Role in `mesh-runtime`. The latter includes access to workload resources, storage and network configuration. Other namespaces keep the narrower shared runtime grant.
+The Cube overlay pins Cube, MCP, Frontend, AgentEnv and the tool exporter by tag and OCI manifest digest (Linux AMD64). It updates the frontend and AgentEnv server for runtime template and model selection, plus task status and output retrieval and pins the tool exporter separately via `agentenv.toolsInitImage`. The package rejects a conflicting resolved image, including a retained component override. Apply the matching Cube overlay last. Keep the unrelated local netmgmt image available on every eligible node.
 To update the pins, verify the published digests, edit the overlay, bump the compatibility version in `hack/cube/repack.py` and update preflight and tests. Run `python3 hack/cube/repack.py` with PyYAML and patch available. The archive under `hack/cube/base/` is a build input only. Use the generated archive for upgrades.
 The parent chart has empty defaults and requires `--reuse-values` to retain the cluster configuration.
 The Cube overlay follows `pivot-full.yaml` to preserve monitoring, logging and cluster onboarding settings.
@@ -188,7 +188,7 @@ export KUBECONFIG="$HOME/.kube/config.cube"
 export EXPECTED_CUBE_CONTEXT='replace-with-independently-reviewed-context'
 python3 kubecube-chart/hack/cube/preflight.py &&
 python3 kubecube-chart/hack/cube/upgrade-deployment-tools.py --apply &&
-helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.49-cube.7.tgz \
+helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.49-cube.8.tgz \
   --namespace kubecube-system --kube-context "$EXPECTED_CUBE_CONTEXT" --reuse-values \
   -f kubecube-chart/values/profiles/pivot-full.yaml \
   -f kubecube-chart/values/envs/cube.yaml \

@@ -3,7 +3,7 @@
 # dependency images and preserves monitoring, logging, and the access mode.
 global:
   images:
-    frontend: docker-hub.gitee.work/gitee-test/frontend:main-8e28957b0b@sha256:8c5f6e3eaf89f3332ead87a6514bc5bd1ae13bd410a45d3658bf8b7863385341
+    frontend: docker-hub.gitee.work/gitee-test/frontend:main-7c493bfbf2@sha256:90e7cfa9d2345b2505bbb87e96dd1d809af76f1e62efb7c5997fa5e1738a2df4
     kubecube: docker-hub.gitee.work/gitee-test/cube:main-b32c9f8f3@sha256:ae4ac9aad2229278f6ce11b535781e16c393b397557ea12bb17c719f93c2055c
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
@@ -13,7 +13,7 @@ global:
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.1
     mcp: docker-hub.gitee.work/gitee-test/mcp:main-b32c9f8f3@sha256:c26a515aaf5a4ff98b2782b39c0f5a4ee195b2923db56899a87a282636c8a3dd
-    agentenv: docker-hub.gitee.work/gitee-test/agentenv:main-c90cb2c47c-wp5@sha256:73add257e5ef8d85cdaca81ad7f81e08d0da34086972a8b0e7fb8214bc393b3d
+    agentenv: docker-hub.gitee.work/gitee-test/agentenv:main-135029d56f-wp5@sha256:2e08f4d076678cfb2f896553668fbfe9f7320430c817a682ee98b93585c5b54b
     envd: agentenv-envd:cr-a656f3a1-amd64
     agentenvBrowser: agentenv-browser:v0.1.0
     agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:cr-a656f3a1-amd64

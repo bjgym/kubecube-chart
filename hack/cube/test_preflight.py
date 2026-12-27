@@ -22,13 +22,13 @@ class CompatibilityGuardTest(unittest.TestCase):
     def test_packaged_identity_and_overlay(self, _):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            wrong = root / "kubecube-1.1.49-cube.7.tgz"
+            wrong = root / "kubecube-1.1.49-cube.8.tgz"
             info = tarfile.TarInfo("kubecube/Chart.yaml")
-            data = b"name: kubecube\nversion: 1.1.49-cube.6\n"
+            data = b"name: kubecube\nversion: 1.1.49-cube.7\n"
             info.size = len(data)
             with tarfile.open(wrong, "w:gz") as archive:
                 archive.addfile(info, io.BytesIO(data))
-            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.7.*Layered"):
+            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.8.*Layered"):
                 preflight.main()
             with patch.object(preflight, "VALUES", root):
                 for folder in ["profiles", "envs"]:
@@ -61,7 +61,7 @@ class CompatibilityGuardTest(unittest.TestCase):
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0",
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65",
                       "kubecube-1.1.49-cube.3", "kubecube-1.1.49-cube.4", "kubecube-1.1.49-cube.5",
-                      "kubecube-1.1.49-cube.6", "kubecube-1.1.49-cube.7"):
+                      "kubecube-1.1.49-cube.6", "kubecube-1.1.49-cube.7", "kubecube-1.1.49-cube.8"):
             with self.subTest(chart=chart):
                 helm.return_value = [{**release, "chart": chart}]
                 with self.assertRaisesRegex(SystemExit, "hide-secret"):
@@ -79,7 +79,7 @@ class CompatibilityGuardTest(unittest.TestCase):
             preflight.main()
         self.assertIn("AMD64", err.getvalue())
         command = output.call_args[0][0]
-        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.7.tgz")
+        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.8.tgz")
         self.assertIn("--hide-secret", command)
         self.assertIn("--dry-run=server", command)
         self.assertIn("--reuse-values", command)
@@ -111,7 +111,7 @@ class CompatibilityGuardTest(unittest.TestCase):
         }}}})
         for chart, revision, version in (
             ("kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65", "64", 65),
-            ("kubecube-1.1.49-cube.6", "67", 68),
+            ("kubecube-1.1.49-cube.7", "68", 69),
         ):
             current = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
                        "chart": chart, "revision": revision}
@@ -277,17 +277,17 @@ class AgentEnvTest(unittest.TestCase):
             self.assertIn("aiSourceNamespaces", error.exception.stderr)
 
     def test_cube_preserves_other_templates(self):
-        previous = preflight.HERE / "kubecube-1.1.49-cube.6.tgz"
+        previous = preflight.HERE / "kubecube-1.1.49-cube.7.tgz"
         images = yaml.safe_load((preflight.VALUES / "envs/cube.yaml").read_text())["global"]["images"]
         with tarfile.open(previous) as old, tarfile.open(preflight.CHART) as current:
             self.assertEqual(old.getnames(), current.getnames())
             for path in old.getnames():
                 expected = old.extractfile(path).read()
                 if path == "kubecube/Chart.yaml":
-                    expected = expected.replace(b"version: 1.1.49-cube.6", b"version: 1.1.49-cube.7")
+                    expected = expected.replace(b"version: 1.1.49-cube.7", b"version: 1.1.49-cube.8")
                 elif path == "kubecube/templates/cube-image-pins.yaml":
-                    for image in ("kubecube", "mcp"):
-                        marker = f'.Values.global.images.{image} "override" "" "root" .)) "'.encode()
+                    for image in ("frontend", "agentenv"):
+                        marker = f'.Values.global.images.{image} "override" .Values.{image}.image "root" .)) "'.encode()
                         self.assertEqual(expected.count(marker), 1)
                         start = expected.index(marker) + len(marker)
                         end = expected.index(b'"', start)

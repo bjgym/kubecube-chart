@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Fix
+- Cube compatibility package 1.1.49-cube.8 updates Frontend and AgentEnv
+  for inheriting or choosing an AI working environment model and receiving
+  task results through the local runtime proxy.
 - Cube compatibility package 1.1.49-cube.7 expires pending read requests
   at their deadline and limits `validate_change` to eligible sandbox sessions.
 - Cube compatibility package 1.1.49-cube.6 updates only the Cube image to
