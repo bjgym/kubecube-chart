@@ -1,6 +1,16 @@
 # v1.8.3
 
 ## Fix
+- Cube compatibility package 1.1.49-cube.11 updates the Frontend and Audit images
+  so an unfiltered audit page lists every permitted event and both sides agree
+  on epoch-millisecond event times. All other image pins stay as in
+  1.1.49-cube.10.
+- Cube compatibility package 1.1.49-cube.10 refreshes every stale source-built
+  image from current main: Frontend, AgentEnv server and tool exporter, Warden,
+  Warden-init, Audit, WebConsole and CloudShell, and moves the AgentEnv tool
+  runtime to `agentenv-runtime-ubuntu:cr-a656f3a1-amd64`. Cube and MCP stay at
+  `main-ec242ee25d`; the existing envd, AgentEnv runtime/browser images and
+  local netmgmt image are retained.
 - Cube compatibility package 1.1.49-cube.9 updates Cube, MCP and Frontend,
   retains the WP5 AgentEnv image and aligns the MCP proxy and AgentSession schema.
 - Cube compatibility package 1.1.49-cube.8 updates Frontend and AgentEnv
