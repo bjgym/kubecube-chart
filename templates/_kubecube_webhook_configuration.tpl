@@ -232,6 +232,7 @@ webhooks:
           - UPDATE
         resources:
           - changerequests
+          - changerequests/status
     sideEffects: None
   - admissionReviewVersions:
       - v1
