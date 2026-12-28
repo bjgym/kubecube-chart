@@ -22,13 +22,13 @@ class CompatibilityGuardTest(unittest.TestCase):
     def test_packaged_identity_and_overlay(self, _):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            wrong = root / "kubecube-1.1.49-cube.11.tgz"
+            wrong = root / "kubecube-1.1.49-cube.12.tgz"
             info = tarfile.TarInfo("kubecube/Chart.yaml")
             data = b"name: kubecube\nversion: 1.1.49-cube.7\n"
             info.size = len(data)
             with tarfile.open(wrong, "w:gz") as archive:
                 archive.addfile(info, io.BytesIO(data))
-            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.11.*Layered"):
+            with patch.object(preflight, "CHART", wrong), self.assertRaisesRegex(SystemExit, "1.1.49-cube.12.*Layered"):
                 preflight.main()
             with patch.object(preflight, "VALUES", root):
                 for folder in ["profiles", "envs"]:
@@ -62,7 +62,7 @@ class CompatibilityGuardTest(unittest.TestCase):
                       "kubecube-1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65",
                       "kubecube-1.1.49-cube.3", "kubecube-1.1.49-cube.4", "kubecube-1.1.49-cube.5",
                       "kubecube-1.1.49-cube.6", "kubecube-1.1.49-cube.7", "kubecube-1.1.49-cube.8",
-                      "kubecube-1.1.49-cube.9", "kubecube-1.1.49-cube.10", "kubecube-1.1.49-cube.11"):
+                      "kubecube-1.1.49-cube.9", "kubecube-1.1.49-cube.10", "kubecube-1.1.49-cube.11", "kubecube-1.1.49-cube.12"):
             with self.subTest(chart=chart):
                 helm.return_value = [{**release, "chart": chart}]
                 with self.assertRaisesRegex(SystemExit, "hide-secret"):
@@ -80,7 +80,7 @@ class CompatibilityGuardTest(unittest.TestCase):
             preflight.main()
         self.assertIn("AMD64", err.getvalue())
         command = output.call_args[0][0]
-        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.11.tgz")
+        self.assertEqual(Path(command[3]).name, "kubecube-1.1.49-cube.12.tgz")
         self.assertIn("--hide-secret", command)
         self.assertIn("--dry-run=server", command)
         self.assertIn("--reuse-values", command)
@@ -115,6 +115,7 @@ class CompatibilityGuardTest(unittest.TestCase):
             ("kubecube-1.1.49-cube.8", "69", 70),
             ("kubecube-1.1.49-cube.9", "70", 71),
             ("kubecube-1.1.49-cube.10", "71", 72),
+            ("kubecube-1.1.49-cube.11", "72", 73),
         ):
             current = {"name": "kubecube", "namespace": "kubecube-system", "status": "deployed",
                        "chart": chart, "revision": revision}
@@ -280,7 +281,7 @@ class AgentEnvTest(unittest.TestCase):
             self.assertIn("aiSourceNamespaces", error.exception.stderr)
 
     def test_cube_preserves_other_templates(self):
-        previous = preflight.HERE / "kubecube-1.1.49-cube.10.tgz"
+        previous = preflight.HERE / "kubecube-1.1.49-cube.11.tgz"
         overlay = yaml.safe_load((preflight.VALUES / "envs/cube.yaml").read_text())
         images = overlay["global"]["images"]
         with tarfile.open(previous) as old, tarfile.open(preflight.CHART) as current:
@@ -288,7 +289,7 @@ class AgentEnvTest(unittest.TestCase):
             for path in old.getnames():
                 expected = old.extractfile(path).read()
                 if path == "kubecube/Chart.yaml":
-                    expected = expected.replace(b"version: 1.1.49-cube.10", b"version: 1.1.49-cube.11")
+                    expected = expected.replace(b"version: 1.1.49-cube.11", b"version: 1.1.49-cube.12")
                 elif path == "kubecube/templates/frontend/nginx-configmap.yaml":
                     start = expected.index(b"location = /mcp {")
                     end = expected.index(b"\n}", start)

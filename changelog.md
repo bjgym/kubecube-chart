@@ -1,6 +1,9 @@
 # v1.8.3
 
 ## Fix
+- Cube compatibility package 1.1.49-cube.12 updates only the Frontend so the
+  audit page summarizes the active query conditions and omits unset filters.
+  All other image pins stay as in 1.1.49-cube.11.
 - Cube compatibility package 1.1.49-cube.11 updates the Frontend and Audit images
   so an unfiltered audit page lists every permitted event and both sides agree
   on epoch-millisecond event times. All other image pins stay as in
