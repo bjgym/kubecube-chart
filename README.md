@@ -127,9 +127,9 @@ component value. Replace the `xx` kubeconfig examples for fresh installs.
 ### Upgrading the existing Cube cluster
 
 Use this command only for the existing `kubecube-system/kubecube` release at revision 59 or later.
-Supported source charts are 1.1.48, 1.1.49-cube.1 through 1.1.49-cube.12, 1.1.49-cube.2.wp5.ai.d9bf7b0 and 1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65.
-The 1.1.49-cube.12 compatibility package updates only the Frontend (`fbdbaa4`) to show the current audit query as chips of active conditions. Audit and the other pins from 1.1.49-cube.11 remain: Audit (`a1dd7d4`) for the default all-time audit query and epoch-millisecond event times, AgentEnv server (`91ce7a8`) and tool exporter, Warden and Warden-init (`ec242ee2` / `38b7413`), WebConsole and CloudShell (`34af9b5`), Cube and MCP at `main-ec242ee25d`, the AgentEnv envd, runtime and browser images, the local netmgmt pin, and `agentenv-runtime-ubuntu:cr-a656f3a1-amd64`.
-The Cube overlay pins the refreshed image references by tag and OCI manifest digest (Linux AMD64), and retains the verified pins for Cube, MCP, AgentEnv runtime images and netmgmt. The compatibility package enforces the five overridable pins: Cube, MCP, Frontend, AgentEnv and the tool exporter. AgentEnv session tools require a compatible gateway before use.
+Supported source charts are 1.1.48, 1.1.49-cube.1 through 1.1.49-cube.13, 1.1.49-cube.2.wp5.ai.d9bf7b0 and 1.1.49-cube.2.wp5.ai.d9bf7b0.front.9fa4e65.
+The 1.1.49-cube.13 compatibility package rebuilds envd from AgentEnv main (`91ce7a8`) so it serves the `/v1/run-capabilities` endpoint, publishes the netmgmt `84cac9e` build as a digest-pinned AMD64 registry image in place of the node-local `localhost` pin, pins the AgentEnv browser, envd and runtime images by digest, and tags the AgentEnv server with plain `main-91ce7a869b`. It keeps the 1.1.49-cube.12 Frontend (`fbdbaa4`) and 1.1.49-cube.11 Audit (`a1dd7d4`) pins and the 1.1.49-cube.10 AgentEnv server/tool exporter, Warden/Warden-init (`ec242ee2` / `38b7413`) and WebConsole/CloudShell (`34af9b5`) pins; Cube and MCP remain at `main-ec242ee25d`. The AgentEnv server and envd are built from workspace main, which does not contain the earlier WP5-only work-image, browser-draft or verification extensions; the old WP5 images remain in the registry for rollback.
+The Cube overlay pins the refreshed first-party image references by tag and OCI manifest digest (Linux AMD64), including the AgentEnv envd, browser, runtime and tool-runtime images and netmgmt. The compatibility package enforces the five overridable pins: Cube, MCP, Frontend, AgentEnv and the tool exporter. AgentEnv session tools require a compatible gateway before use.
 To update the pins, verify the published digests, edit the overlay, bump the compatibility version in `hack/cube/repack.py` and update preflight and tests. Run `python3 hack/cube/repack.py` with PyYAML and patch available. The archive under `hack/cube/base/` is a build input only. Use the generated archive for upgrades.
 The parent chart has empty defaults and requires `--reuse-values` to retain the cluster configuration.
 The Cube overlay follows `pivot-full.yaml` to preserve monitoring, logging and cluster onboarding settings.
@@ -188,7 +188,7 @@ export KUBECONFIG="$HOME/.kube/config.cube"
 export EXPECTED_CUBE_CONTEXT='replace-with-independently-reviewed-context'
 python3 kubecube-chart/hack/cube/preflight.py &&
 python3 kubecube-chart/hack/cube/upgrade-deployment-tools.py --apply &&
-helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.49-cube.12.tgz \
+helm upgrade kubecube kubecube-chart/hack/cube/kubecube-1.1.49-cube.13.tgz \
   --namespace kubecube-system --kube-context "$EXPECTED_CUBE_CONTEXT" --reuse-values \
   -f kubecube-chart/values/profiles/pivot-full.yaml \
   -f kubecube-chart/values/envs/cube.yaml \

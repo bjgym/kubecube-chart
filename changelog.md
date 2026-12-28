@@ -1,6 +1,16 @@
 # v1.8.3
 
 ## Fix
+- Cube compatibility package 1.1.49-cube.13 rebuilds the AgentEnv envd from
+  main `91ce7a8` (adding `/v1/run-capabilities` for the AgentEnv server),
+  publishes the existing netmgmt `84cac9e` build as a digest-pinned AMD64
+  registry image instead of the node-local `localhost` pin, pins the AgentEnv
+  browser, envd and runtime images by digest, and uses the plain
+  `main-91ce7a869b` AgentEnv tag. It keeps the Frontend (`fbdbaa4`) and Audit
+  (`a1dd7d4`) pins from 1.1.49-cube.12 / 1.1.49-cube.11 and the other
+  1.1.49-cube.10 pins. AgentEnv server and envd come from workspace main, which
+  lacks the earlier WP5-only work-image, browser-draft and verification
+  extensions; the old WP5 images remain in the registry for rollback.
 - Cube compatibility package 1.1.49-cube.12 updates only the Frontend so the
   audit page summarizes the active query conditions and omits unset filters.
   All other image pins stay as in 1.1.49-cube.11.
