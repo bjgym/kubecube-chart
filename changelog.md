@@ -1,6 +1,8 @@
 # v1.8.3
 
 ## Fix
+- Cube compatibility package 1.1.49-cube.9 updates Cube, MCP and Frontend,
+  retains the WP5 AgentEnv image and aligns the MCP proxy and AgentSession schema.
 - Cube compatibility package 1.1.49-cube.8 updates Frontend and AgentEnv
   for inheriting or choosing an AI working environment model and receiving
   task results through the local runtime proxy.

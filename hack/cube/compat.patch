@@ -169,3 +169,15 @@
 +      - changerequests/land
      verbs:
        - get
+--- a/templates/frontend/nginx-configmap.yaml
++++ b/templates/frontend/nginx-configmap.yaml
+@@ -174,5 +174,8 @@
+     proxy_http_version 1.1;
+     proxy_set_header Host $host;
+-    proxy_read_timeout 300s;
++    # Match the AgentEnv request budget and allow the internal deadline to
++    # return the result of a five-minute command.
++    client_max_body_size 4m;
++    proxy_read_timeout 370s;
+ }
+ {{- end }}

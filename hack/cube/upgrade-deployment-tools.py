@@ -1,4 +1,4 @@
-"""Append the Deployment approval tool to the five existing Cube v1 CRDs.
+"""Add the Deployment approval tool and optional AgentSession gateway to Cube v1 CRDs.
 
 Run before the Helm upgrade. The default performs server dry runs only.
 Pass --apply to write the same version-guarded patches after all previews pass.
@@ -6,8 +6,11 @@ Pass --apply to write the same version-guarded patches after all previews pass.
 
 import argparse
 import json
+from pathlib import Path
 import subprocess
 import sys
+
+import yaml
 
 import preflight
 
@@ -34,8 +37,7 @@ PATHS = {
 }
 
 
-def enums(plural, crd):
-    """Return only the reviewed v1 ToolName paths and their current values."""
+def v1_properties(plural, crd):
     spec = crd["spec"]
     if (crd["apiVersion"] != "apiextensions.k8s.io/v1" or crd["kind"] != "CustomResourceDefinition"
             or crd["metadata"]["name"] != f"{plural}.{GROUP}" or spec["group"] != GROUP
@@ -47,6 +49,12 @@ def enums(plural, crd):
     index, version = versions[0]
     root = version["schema"]["openAPIV3Schema"]["properties"]
     prefix = f"/spec/versions/{index}/schema/openAPIV3Schema/properties"
+    return prefix, root
+
+
+def enums(plural, crd):
+    """Return only the reviewed v1 ToolName paths and their current values."""
+    prefix, root = v1_properties(plural, crd)
     result = {}
     for path in PATHS[plural]:
         node = root
@@ -63,6 +71,38 @@ def enums(plural, crd):
     return result
 
 
+def gateway_properties(crd):
+    prefix, root = v1_properties("agentsessions", crd)
+    spec = root["spec"]
+    if (spec.get("type") != "object" or not isinstance(spec.get("properties"), dict)
+            or "agentEnvGateway" in spec.get("required", [])):
+        raise ValueError("Expected an optional spec.agentEnvGateway on agentsessions")
+    return prefix + "/spec/properties/agentEnvGateway", spec["properties"]
+
+
+def chart_gateway():
+    """Load the complete field from the chart, including nested constraints."""
+    bundle = Path(__file__).resolve().parents[2] / "crds/crds.yaml"
+    documents = [doc for doc in bundle.read_text(encoding="utf-8").split("\n---")
+                 if f"  name: agentsessions.{GROUP}\n" in doc]
+    if len(documents) != 1:
+        raise ValueError("Expected exactly one AgentSession CRD in the chart")
+    _, props = gateway_properties(yaml.safe_load(documents[0]))
+    gateway = props.get("agentEnvGateway")
+    if not isinstance(gateway, dict) or gateway.get("type") != "object":
+        raise ValueError("Missing chart spec.agentEnvGateway schema")
+    return gateway
+
+
+def fields(plural, crd):
+    current = enums(plural, crd)
+    if plural == "agentsessions":
+        path, props = gateway_properties(crd)
+        if "agentEnvGateway" in props:
+            current[path] = props["agentEnvGateway"]
+    return current
+
+
 def read(plural):
     return json.loads(preflight.kubectl("get", "crd", f"{plural}.{GROUP}", "-o", "json"))
 
@@ -76,6 +116,14 @@ def plan(plural, crd):
                 for path, values in current.items()}
     additions = [{"op": "add", "path": path + "/-", "value": NEW_TOOL}
                  for path, values in current.items() if NEW_TOOL not in values]
+    if plural == "agentsessions":
+        path, props = gateway_properties(crd)
+        gateway = chart_gateway()
+        if "agentEnvGateway" not in props:
+            additions.append({"op": "add", "path": path, "value": gateway})
+        elif props["agentEnvGateway"] != gateway:
+            raise ValueError("Conflicting spec.agentEnvGateway schema on agentsessions")
+        expected[path] = gateway
     if not additions:
         return [], expected
     return [{"op": "test", "path": "/metadata/resourceVersion", "value": version}, *additions], expected
@@ -86,8 +134,8 @@ def patch(plural, operations, expected, dry_run):
     flags = ["--dry-run=server"] if dry_run else []
     result = preflight.kubectl("patch", "crd", name, "--type=json", "-p",
                                json.dumps(operations), *flags, "-o", "json")
-    if enums(plural, json.loads(result)) != expected:
-        raise ValueError(f"Patched ToolName values differ from the plan on {name}")
+    if fields(plural, json.loads(result)) != expected:
+        raise ValueError(f"Patched fields differ from the plan on {name}")
     print(f"{name} {'dry-run' if dry_run else 'applied'} ({len(operations) - 1} additions)")
 
 
@@ -109,15 +157,15 @@ def main(argv=None):
         if operations:
             patch(plural, operations, expected, dry_run=False)
     for plural, (_, expected) in plans.items():
-        if enums(plural, read(plural)) != expected:
-            raise ValueError(f"ToolName verification failed on {plural}")
+        if fields(plural, read(plural)) != expected:
+            raise ValueError(f"Schema verification failed on {plural}")
     print("Verified all five Cube CRDs.")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, subprocess.CalledProcessError, KeyError, TypeError, ValueError) as error:
+    except (OSError, subprocess.CalledProcessError, KeyError, TypeError, ValueError, yaml.YAMLError) as error:
         # Do not print kubectl command output or the raw schema.
         detail = str(error) if type(error) is ValueError else type(error).__name__
         sys.exit(f"Cube CRD verification failed ({detail}). Check live CRDs and rerun the dry run.")

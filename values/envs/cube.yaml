@@ -3,8 +3,8 @@
 # dependency images and preserves monitoring, logging, and the access mode.
 global:
   images:
-    frontend: docker-hub.gitee.work/gitee-test/frontend:main-7c493bfbf2@sha256:90e7cfa9d2345b2505bbb87e96dd1d809af76f1e62efb7c5997fa5e1738a2df4
-    kubecube: docker-hub.gitee.work/gitee-test/cube:main-b32c9f8f3@sha256:ae4ac9aad2229278f6ce11b535781e16c393b397557ea12bb17c719f93c2055c
+    frontend: docker-hub.gitee.work/gitee-test/frontend:main-777a53c7ca@sha256:425f49d8f0b91bf78476118067fa6b7d40b9e630b5866758dc2e5e02b7641f42
+    kubecube: docker-hub.gitee.work/gitee-test/cube:main-ec242ee25d@sha256:159e8cf5b44a23b5cad8ce204a91c834fc1cf06ed4ffe4d41da77ec3a1ac2a81
     warden: warden:v1.8.2
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
@@ -12,7 +12,7 @@ global:
     webconsole: webconsole:v1.3.0
     cloudshell: cloudshell:v1.2.6
     netmgmt: netmgmt:v0.1.1
-    mcp: docker-hub.gitee.work/gitee-test/mcp:main-b32c9f8f3@sha256:c26a515aaf5a4ff98b2782b39c0f5a4ee195b2923db56899a87a282636c8a3dd
+    mcp: docker-hub.gitee.work/gitee-test/mcp:main-ec242ee25d@sha256:97cd581bf11be33419a44cc3a5069f0c4f6bc20dc8cbd6a6460a713c9c42c0d7
     agentenv: docker-hub.gitee.work/gitee-test/agentenv:main-135029d56f-wp5@sha256:2e08f4d076678cfb2f896553668fbfe9f7320430c817a682ee98b93585c5b54b
     envd: agentenv-envd:cr-a656f3a1-amd64
     agentenvBrowser: agentenv-browser:v0.1.0

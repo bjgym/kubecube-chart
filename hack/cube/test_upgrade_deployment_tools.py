@@ -1,4 +1,4 @@
-"""Offline tests for the additive, guarded Cube ToolName CRD migration."""
+"""Offline tests for the additive Cube tool and gateway CRD migration."""
 
 import copy
 import importlib.util
@@ -23,6 +23,11 @@ def pointer(crd, path):
     for part in path.strip("/").split("/"):
         node = node[int(part)] if isinstance(node, list) else node[part]
     return node
+
+
+def session_spec(crd):
+    version = next(v for v in crd["spec"]["versions"] if v["name"] == "v1")
+    return version["schema"]["openAPIV3Schema"]["properties"]["spec"]
 
 
 class DeploymentToolUpgradeTest(unittest.TestCase):
@@ -69,6 +74,12 @@ class DeploymentToolUpgradeTest(unittest.TestCase):
         result = copy.deepcopy(obj)
         for operation in operations[1:]:
             self.assertEqual(operation["op"], "add")
+            if operation["path"].endswith("/agentEnvGateway"):
+                self.assertEqual(plural, "agentsessions")
+                props = pointer(result, operation["path"].rsplit("/", 1)[0])
+                self.assertNotIn("agentEnvGateway", props)
+                props["agentEnvGateway"] = operation["value"]
+                continue
             self.assertEqual(operation["value"], upgrade.NEW_TOOL)
             self.assertTrue(operation["path"].endswith("/enum/-"))
             pointer(result, operation["path"][:-2]).append(operation["value"])
@@ -102,6 +113,55 @@ class DeploymentToolUpgradeTest(unittest.TestCase):
         self.requests.clear()
         self.invoke("--apply")
         self.assertEqual(self.requests, [])
+
+    def test_gateway_only_added_to_served_v1_and_rechecked(self):
+        for plural, obj in self.live.items():
+            for values in upgrade.enums(plural, obj).values():
+                values.append(upgrade.NEW_TOOL)
+        sessions = self.live["agentsessions"]
+        expected = session_spec(sessions)["properties"].pop("agentEnvGateway")
+        sessions["spec"]["versions"].insert(0, {"name": "v1beta1", "served": False})
+        original = copy.deepcopy(self.live)
+        self.invoke()
+        self.assertEqual(self.live, original)
+        self.assertEqual(self.requests, [("agentsessions", True)])
+        self.requests.clear()
+        self.invoke("--apply")
+        self.assertEqual(self.requests, [("agentsessions", True), ("agentsessions", False)])
+        original["agentsessions"]["metadata"]["resourceVersion"] = "48"
+        session_spec(original["agentsessions"])["properties"]["agentEnvGateway"] = expected
+        self.assertEqual(self.live, original)
+        self.requests.clear()
+        self.invoke("--apply")
+        self.assertEqual(self.requests, [])
+
+    def test_conflicting_gateway_stops_before_any_patch(self):
+        spec = session_spec(self.live["agentsessions"])
+        gateway = spec["properties"]["agentEnvGateway"]
+        for conflict in (None, {"type": "string"}, dict(gateway, required=["scope"])):
+            spec["properties"]["agentEnvGateway"] = conflict
+            with self.assertRaisesRegex(ValueError, "agentEnvGateway"):
+                self.invoke("--apply")
+        del spec["properties"]["agentEnvGateway"]
+        spec.setdefault("required", []).append("agentEnvGateway")
+        with self.assertRaisesRegex(ValueError, "agentEnvGateway"):
+            self.invoke("--apply")
+        self.assertEqual(self.requests, [])
+
+    def test_gateway_must_survive_preview_and_readback(self):
+        del session_spec(self.live["agentsessions"])["properties"]["agentEnvGateway"]
+        for stage in ("patch", "get"):
+            def stripped(action, kind, name, *args):
+                result = json.loads(self.kubectl(action, kind, name, *args))
+                if action == stage and name.startswith("agentsessions.") and self.requests:
+                    session_spec(result)["properties"].pop("agentEnvGateway", None)
+                return json.dumps(result)
+
+            self.requests.clear()
+            with self.assertRaises(ValueError):
+                self.invoke("--apply", kubectl=stripped)
+            self.assertEqual(self.requests[0], ("agentsessions", True))
+            self.assertEqual(len(self.requests), 1 if stage == "patch" else 10)
 
     def test_unknown_shape_stops_before_writes(self):
         plural = "permissionrequests"
