@@ -281,6 +281,12 @@ class AgentEnvTest(unittest.TestCase):
                 render(preflight.CHART, "--set-json", "agentenv.local.aiSourceNamespaces=" + names)
             self.assertIn("aiSourceNamespaces", error.exception.stderr)
 
+    def test_mcp_approval_window(self):
+        source = (preflight.VALUES.parent / "templates/frontend/nginx-configmap.yaml").read_text()
+        block = source.split("location = /mcp {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("client_max_body_size 4m;", block)
+        self.assertIn("proxy_read_timeout 25h;", block)
+
     def test_cube_preserves_other_templates(self):
         previous = preflight.HERE / "kubecube-1.1.49-cube.12.tgz"
         overlay = yaml.safe_load((preflight.VALUES / "envs/cube.yaml").read_text())
@@ -291,15 +297,6 @@ class AgentEnvTest(unittest.TestCase):
                 expected = old.extractfile(path).read()
                 if path == "kubecube/Chart.yaml":
                     expected = expected.replace(b"version: 1.1.49-cube.12", b"version: 1.1.49-cube.13")
-                elif path == "kubecube/templates/frontend/nginx-configmap.yaml":
-                    start = expected.index(b"location = /mcp {")
-                    end = expected.index(b"\n}", start)
-                    source = (preflight.VALUES.parent / "templates/frontend/nginx-configmap.yaml").read_text().encode()
-                    begin = source.index(b"location = /mcp {")
-                    block = source[begin:source.index(b"\n}", begin)]
-                    self.assertIn(b"client_max_body_size 4m;", block)
-                    self.assertIn(b"proxy_read_timeout 370s;", block)
-                    expected = expected[:start] + block + expected[end:]
                 elif path == "kubecube/templates/cube-image-pins.yaml":
                     for image, override, ref in (
                         ("frontend", ".Values.frontend.image", images["frontend"]),

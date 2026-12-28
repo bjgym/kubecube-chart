@@ -173,10 +173,9 @@ location = /mcp {
     proxy_pass http://kubecube-mcp;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
-    # Match the AgentEnv request budget and allow the internal deadline to
-    # return the result of a five-minute command.
+    # Keep approved calls connected through the decision and execution windows.
     client_max_body_size 4m;
-    proxy_read_timeout 370s;
+    proxy_read_timeout 25h;
 }
 {{- end }}
 
