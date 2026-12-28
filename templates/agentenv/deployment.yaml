@@ -1,4 +1,10 @@
 {{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
+{{- /* Upgrades that reuse older values lack these opt-in sections. */ -}}
+{{- $registrySecret := (default dict .Values.agentenv.delivery).registrySecret -}}
+{{- $verification := default dict .Values.agentenv.verification -}}
+{{- $work := default dict .Values.agentenv.work -}}
+{{- $archive := default dict .Values.agentenv.archive -}}
+{{- $archiveEnabled := eq (include "kubecube.valueEnabled" $archive.enabled) "true" -}}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
 {{- $mode := include "kubecube.agentenvCredentialMode" . -}}
 {{- $localOrchestrator := include "kubecube.agentenvLocalOrchestrator" . -}}
@@ -68,6 +74,58 @@ spec:
             - name: llm-proxy
               containerPort: {{ .Values.agentenv.llmProxyPort | default 8081 | int }}
           env:
+            {{- if $registrySecret }}
+            - name: AGENTENV_DELIVERY_REGISTRIES
+              value: /etc/agentenv/delivery/rules.json
+            {{- end }}
+            {{- if eq (include "kubecube.valueEnabled" $verification.enabled) "true" }}
+            {{- if not $archiveEnabled }}{{ fail "verification requires agentenv.archive.enabled" }}{{ end }}
+            {{- if not (regexMatch "^.+@sha256:[0-9a-f]{64}$" ($verification.image | default "")) }}{{ fail "verification requires a pinned image digest" }}{{ end }}
+            - name: AGENTENV_VERIFICATION_TEMPLATE
+              value: {{ required "agentenv.verification.template is required" $verification.template | quote }}
+            - name: AGENTENV_VERIFICATION_IMAGE
+              value: {{ $verification.image | quote }}
+            {{- end }}
+            {{- if eq (include "kubecube.valueEnabled" $work.enabled) "true" }}
+            - name: AGENTENV_BROWSER_DRAFT_URL
+              value: {{ join "," ($work.draftURLs | default list) | quote }}
+            - name: AGENTENV_WORK_IMAGE
+              value: {{ include "kubecube.hubImage" (dict "name" (required "global.images.agentenvRuntimeWork is required" .Values.global.images.agentenvRuntimeWork) "override" "" "root" .) | quote }}
+            {{- end }}
+            {{- with $archive }}
+            {{- if $archiveEnabled }}
+            - name: ARTIFACT_SPOOL_DIR
+              value: /var/run/agentenv-archive
+            - name: S3_ENDPOINT
+              value: {{ required "agentenv.archive.endpoint is required" .endpoint | quote }}
+            - name: S3_BUCKET
+              value: {{ required "agentenv.archive.bucket is required" .bucket | quote }}
+            - name: S3_PREFIX
+              value: {{ .prefix | quote }}
+            - name: S3_REGION
+              value: {{ .region | quote }}
+            - name: S3_FORCE_PATH_STYLE
+              value: "true"
+            - name: ARTIFACT_RETENTION
+              value: {{ .retention | quote }}
+            - name: ARTIFACT_MAX_BYTES
+              value: {{ .maxBytes | int64 | quote }}
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "agentenv.archive.existingSecret is required" .existingSecret | quote }}
+                  key: {{ .accessKeyField | quote }}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret | quote }}
+                  key: {{ .secretKeyField | quote }}
+            {{- if .caField }}
+            - name: AWS_CA_BUNDLE
+              value: /etc/agentenv-archive/ca.crt
+            {{- end }}
+            {{- end }}
+            {{- end }}
             - name: AGENTENV_NAMESPACE
               value: {{ template "kubecube.namespace" . }}
             - name: AGENTENV_SERVICE
@@ -232,6 +290,20 @@ spec:
             successThreshold: 1
             failureThreshold: 3
           volumeMounts:
+            {{- if $registrySecret }}
+            - name: delivery-registry
+              mountPath: /etc/agentenv/delivery
+              readOnly: true
+            {{- end }}
+            {{- if $archiveEnabled }}
+            - name: archive-spool
+              mountPath: /var/run/agentenv-archive
+            {{- end }}
+            {{- if and $archiveEnabled $archive.caField }}
+            - name: archive-ca
+              mountPath: /etc/agentenv-archive
+              readOnly: true
+            {{- end }}
             # Only cube's CA is mounted. tls.key never enters the pod.
             - name: cube-ca
               mountPath: /etc/cube-tls
@@ -245,6 +317,24 @@ spec:
               readOnly: true
             {{- end }}
       volumes:
+        {{- if $registrySecret }}
+        - name: delivery-registry
+          secret:
+            secretName: {{ $registrySecret | quote }}
+        {{- end }}
+        {{- if $archiveEnabled }}
+        - name: archive-spool
+          emptyDir:
+            sizeLimit: {{ $archive.spoolSize | quote }}
+        {{- end }}
+        {{- if and $archiveEnabled $archive.caField }}
+        - name: archive-ca
+          secret:
+            secretName: {{ $archive.existingSecret | quote }}
+            items:
+              - key: {{ $archive.caField | quote }}
+                path: ca.crt
+        {{- end }}
         - name: cube-ca
           secret:
             secretName: {{ required "agentenv.cubeCASecret must name the Secret that carries cube's ca.crt" .Values.agentenv.cubeCASecret }}

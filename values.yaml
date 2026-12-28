@@ -144,6 +144,7 @@ global:
     envd: agentenv-envd:v0.1.5
     agentenvBrowser: agentenv-browser:v0.1.0
     agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.5
+    agentenvRuntimeWork: agentenv-runtime-work:v0.1.0
     agentenvPostgres: postgres:16-alpine
     agentenvCoreDNS: coredns:v1.11.1
     agentenvGit: git:2.45.2
@@ -572,6 +573,33 @@ agentenv:
   image: ""
   # Optional tool exporter image. Defaults to the AgentEnv server image.
   toolsInitImage: ""
+  delivery:
+    # Existing Secret with rules.json, referenced pull config and CA files.
+    registrySecret: ""
+  verification:
+    enabled: false
+    # One managed Code template and a trusted suite runner pinned by digest.
+    template: ""
+    image: ""
+  work:
+    enabled: false
+    # Only allow exact, same-origin draft POST endpoints. An empty list denies all.
+    draftURLs: []
+  # The control plane alone reads the archive secret. Use a private bucket and
+  # credentials restricted to one prefix. The endpoint must use HTTPS.
+  archive:
+    enabled: false
+    endpoint: ""
+    bucket: ""
+    prefix: "agentenv/"
+    region: us-east-1
+    existingSecret: ""
+    accessKeyField: accessKey
+    secretKeyField: secretKey
+    caField: ""
+    retention: 720h
+    maxBytes: "67108864"
+    spoolSize: 512Mi
   replicaCount: 1
   cubeURL: ""
   cubeCASecret: cube-tls-secret

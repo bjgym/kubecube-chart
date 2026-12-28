@@ -844,6 +844,9 @@ rules:
     resources:
       - changerequests
       - changerequests/status
+      - changerequests/approvals
+      - changerequests/cancel
+      - changerequests/land
     verbs:
       - get
       - list

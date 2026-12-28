@@ -6,16 +6,51 @@ global:
   nodeIP: "172.16.233.142"
   # Pin all platform workloads to the local VM node.
   nodeSelector: { kubernetes.io/hostname: vm5 }
-  # Ingress, local-path storage, and metrics are managed outside this chart.
+  # Ingress and local-path storage are managed outside this chart; metrics-server is managed here.
   dependencesEnable:
     ingressController: "false"
     localPathStorage: "false"
-    metricServer: "false"
+    metricServer: "true"
+  # Local VM arm64 image overrides for services changed since 2026-12-24 (commit 1ef21467).
+  images:
+    kubecube: docker-hub.gitee.work/gitee-test/cube:vm-1ef21467-arm64
+    mcp: docker-hub.gitee.work/gitee-test/mcp:vm-1ef21467-arm64
+    warden: docker-hub.gitee.work/gitee-test/warden:vm-1ef21467-arm64
+    audit: docker-hub.gitee.work/gitee-test/audit:vm-1ef21467-arm64
+    frontend: docker-hub.gitee.work/gitee-test/frontend:vm-1ef21467-arm64
+    agentenv: docker-hub.gitee.work/gitee-test/agentenv:vm-1ef21467-arm64
+    envd: docker-hub.gitee.work/gitee-test/agentenv-envd:vm-1ef21467-arm64
+    agentenvRuntimeUbuntu: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:vm-1ef21467-arm64
+    agentenvRuntimeWork: docker-hub.gitee.work/gitee-test/agentenv-runtime-work:vm-1ef21467-arm64
 
 netmgmt:
   policyProfile: calico
 
 agentenv:
+  cubeServiceAccount:
+    create: false
+    existingSecret: agentenv-secrets
   preview:
     baseDomain: "mesh.com"
     ingressClass: "nginx"
+  work:
+    enabled: true
+  toolSource:
+    enabled: true
+    nameOverride: agentenv-tools-misevm
+    allowOnDemand: false
+    egress:
+      allowPublic: false
+    storage:
+      existingClaim: mise-offline-m2-ng0nys
+    bootstrap:
+      mode: offline
+      source: file
+      platforms:
+        - linux/arm64
+      catalog: vm-m2-arm64-ng0nys
+      importClaim: mise-layout-m2-ng0nys
+      importFile: index.json
+      oci:
+        digest: sha256:79f4c6c970a6acd20417899258e3a7359bf75d6c34f4090cdba6d53f832cb4f1
+    presets: []

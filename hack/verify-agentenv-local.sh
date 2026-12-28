@@ -144,6 +144,23 @@ render "$workdir/managed-ai-explicit.yaml" \
   --set-string agentenv.cubeServiceAccount.secretKey=sk-test \
   --set agentenv.local.aiPoolWithManagedIdentity=true \
   --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime"]'
+# Null removes the chart defaults, reproducing the values tree retained by
+# --reuse-values when the previous release predates the Observer settings.
+render "$workdir/reused-values.yaml" \
+  --is-upgrade --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
+  --set 'agentenv.delivery=null,agentenv.verification=null,agentenv.work=null,agentenv.archive=null,global.images.agentenvRuntimeWork=null'
+render "$workdir/false-features.yaml" \
+  --is-upgrade --set-string global.componentsEnable.agentenv=true \
+  --set agentenv.cubeServiceAccount.create=false \
+  --set-string 'agentenv.archive.enabled=false,agentenv.verification.enabled=false,agentenv.work.enabled=false'
+if helm template "$RELEASE" "$CHART" -n kubecube-system --is-upgrade \
+  --set-string global.componentsEnable.agentenv=true \
+  --set 'agentenv.archive=null,agentenv.verification.enabled=true' >"$workdir/no-archive.out" 2>&1 ||
+  ! grep -q 'verification requires agentenv.archive.enabled' "$workdir/no-archive.out"; then
+  echo 'FAIL: QA must explicitly reject an upgrade without an archive' >&2
+  exit 1
+fi
 
 if helm template "$RELEASE" "$CHART" -n kubecube-system \
   --set-string global.componentsEnable.agentenv=true \
@@ -688,6 +705,21 @@ for name in ('legacy', 'off'):
     env = container_env(deployment(load(name + '.yaml'))['spec']['template']['spec'])
     if 'AGENTENV_LOCAL_NAMESPACE_POOL' in env:
         fail('%s: non-local mode must not pass AGENTENV_LOCAL_NAMESPACE_POOL' % name)
+
+for name in ('reused-values', 'false-features'):
+    docs = load(name + '.yaml')
+    dep = check_local_mode(docs, name, {})
+    if dep:
+        spec = dep['spec']['template']['spec']
+        if {'AGENTENV_DELIVERY_REGISTRIES', 'AGENTENV_VERIFICATION_IMAGE', 'AGENTENV_WORK_IMAGE',
+                'AGENTENV_BROWSER_DRAFT_URL', 'ARTIFACT_SPOOL_DIR', 'S3_ENDPOINT'} & set(container_env(spec)):
+            fail(name + ': an optional feature was enabled implicitly')
+        if {'delivery-registry', 'archive-spool', 'archive-ca'} & {v['name'] for v in spec.get('volumes', [])}:
+            fail(name + ': optional feature volume present')
+    for config in objects(docs, 'ConfigMap', 'nginx-config'):
+        location = config['data']['nginx.conf'].partition('location ^~ /api/v1/agentenv/ {')[2].partition('}')[0]
+        if 'client_max_body_size 16m;' not in location or 'proxy_request_buffering off;' in location:
+            fail(name + ': changed the upload limit without enabling the archive')
 
 legacy = load('legacy.yaml')
 if objects(legacy, 'ServiceAccount', 'agentenv-orchestrator') or objects(legacy, 'Role', 'agentenv-orchestrator'):

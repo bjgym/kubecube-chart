@@ -74,6 +74,11 @@ agentenv:
   preview:
     dns:
       image: ''
+  # Enable Work runtime template; set global.images.agentenvRuntimeWork to a
+  # linux/amd64 image before deploying Cube. Empty draftURLs denies all draft POSTs.
+  work:
+    enabled: true
+    draftURLs: []
   toolSource:
     enabled: true
     storage:

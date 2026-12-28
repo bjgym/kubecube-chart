@@ -84,7 +84,19 @@ data:
         resources: "agentsessions;agentsessions/status"
         levels: [tenant, project]
       changerequests.manage:
-        resources: "changerequests;changerequests/status"
+        resources: "changerequests;changerequests/status;changerequests/approvals;changerequests/cancel;changerequests/land"
+        levels: [tenant, project]
+      # Approving, cancelling and landing a change request are separate duties.
+      # The granular items grant one action each; changerequests.manage keeps
+      # covering all of them so existing administrator bindings still work.
+      changerequests.approve:
+        resources: "changerequests/approvals"
+        levels: [tenant, project]
+      changerequests.cancel:
+        resources: "changerequests/cancel"
+        levels: [tenant, project]
+      changerequests.land:
+        resources: "changerequests/land"
         levels: [tenant, project]
       agentpermissions.manage:
         resources: "agentpermissions;agentpermissions/status"

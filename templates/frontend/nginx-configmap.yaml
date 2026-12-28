@@ -230,7 +230,14 @@ location ^~ /api/v1/agentenv/ {
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-Host $http_host;
     proxy_set_header X-Forwarded-Proto $scheme;
+    {{- $archive := default dict .Values.agentenv.archive }}
+    {{- if eq (include "kubecube.valueEnabled" $archive.enabled) "true" }}
+    client_max_body_size {{ max 16777216 ($archive.maxBytes | int64) }};
+    proxy_request_buffering off;
+    proxy_send_timeout 900s;
+    {{- else }}
     client_max_body_size 16m;
+    {{- end }}
     proxy_buffering off;
     proxy_read_timeout 3600s;
     {{- if .Values.frontend.tls.enabled }}

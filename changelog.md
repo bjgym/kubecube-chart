@@ -95,6 +95,16 @@
   and the pool namespaces are retained while the Role/RoleBinding are revoked
   when local mode is disabled. This carries the rev19 pool work onto the
   current mainline identity, MCP and embedded tool-source chart.
+- Chart 1.1.48 (Cube compatibility package `hack/cube/kubecube-1.1.48.tgz`) merges
+  the Observer/Work deployment templates (`agentenv.delivery`,
+  `agentenv.verification`, `agentenv.work`, `agentenv.archive`, guarded off when
+  reusing legacy values), archive nginx upload limits, tool-source `nameOverride`
+  and OCI pull-secret/egress updates, expanded AgentEnv shared-runtime Role
+  rules, ChangeRequest approval/cancel/land RBAC split, and updated CRDs on top
+  of the Cube 1.1.47 compatibility base. `values/envs/cube.yaml` enables
+  `agentenv.work` with fail-closed `draftURLs: []`; set
+  `global.images.agentenvRuntimeWork` and updated `linux/amd64` image tags
+  before upgrading Cube.
 - Chart 1.1.41 selects frontend v1.3.9-multi for the separate LLM configuration page.
   For offline upgrades, mirror `docker-hub.gitee.work/gitee-test/frontend:v1.3.9-multi`
   before running `helm upgrade`. Verify that 智能体环境 includes LLM配置.

@@ -335,6 +335,26 @@ class AgentEnvTest(unittest.TestCase):
             {"apiGroups": [""], "resources": ["services", "configmaps", "secrets", "persistentvolumeclaims"],
              "verbs": ["get", "create", "patch", "delete"]},
             {"apiGroups": [""], "resources": ["pods"], "verbs": ["get", "list"]},
+            {"apiGroups": [""], "resources": ["events"], "verbs": ["list"]},
+            {"apiGroups": [""], "resources": ["pods/proxy"], "verbs": ["get", "create", "update"]},
+            {"apiGroups": ["apps"], "resources": ["deployments", "statefulsets", "daemonsets"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": ["batch"], "resources": ["jobs"], "verbs": ["get", "list", "create", "patch", "delete"]},
+            {"apiGroups": ["batch"], "resources": ["cronjobs"], "verbs": ["get", "create", "patch", "update", "delete"]},
+            {"apiGroups": ["apps"], "resources": ["replicasets"], "verbs": ["list"]},
+            {"apiGroups": ["discovery.k8s.io"], "resources": ["endpointslices"], "verbs": ["list"]},
+            {"apiGroups": ["networking.k8s.io"], "resources": ["networkpolicies", "ingresses"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": ["app.kubecube.io"], "resources": ["agentenvironments"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": ["app.kubecube.io"], "resources": ["resourcegroups"], "verbs": ["get", "list"]},
+        ]
+        # The revision 59 compatibility package preserves mesh-runtime's prior
+        # expanded grant (without the Observer additions in the main chart).
+        compat_mesh_rules = [
+            {"apiGroups": [""], "resources": ["services", "configmaps", "secrets", "persistentvolumeclaims"],
+             "verbs": ["get", "create", "patch", "delete"]},
+            {"apiGroups": [""], "resources": ["pods"], "verbs": ["get", "list"]},
             {"apiGroups": [""], "resources": ["pods/proxy"], "verbs": ["get", "create", "update"]},
             {"apiGroups": ["apps"], "resources": ["deployments", "statefulsets", "daemonsets"],
              "verbs": ["get", "create", "patch", "delete"]},
@@ -345,8 +365,7 @@ class AgentEnvTest(unittest.TestCase):
              "verbs": ["get", "create", "patch", "delete"]},
             {"apiGroups": ["app.kubecube.io"], "resources": ["resourcegroups"], "verbs": ["get", "list"]},
         ]
-        # The revision 59 compatibility package preserves only mesh-runtime's
-        # expanded grant. Other namespaces retain their original cleanup role.
+        # Other namespaces retain their original cleanup role.
         cleanup_rules = [
             {"apiGroups": ["app.kubecube.io"], "resources": ["agentenvironments"],
              "verbs": ["get", "create", "patch", "delete"]},
@@ -379,8 +398,11 @@ class AgentEnvTest(unittest.TestCase):
                         for obj in objects:
                             self.assertEqual(obj["metadata"]["name"], user)
                             if kind == "Role":
-                                compat = chart == preflight.CHART and obj["metadata"]["namespace"] != "mesh-runtime"
-                                self.assertEqual(obj["rules"], cleanup_rules if compat else expected_rules)
+                                if chart == preflight.CHART:
+                                    expected = compat_mesh_rules if obj["metadata"]["namespace"] == "mesh-runtime" else cleanup_rules
+                                else:
+                                    expected = expected_rules
+                                self.assertEqual(obj["rules"], expected)
                             if kind == "RoleBinding":
                                 self.assertEqual(obj["subjects"][0]["name"], user)
                                 self.assertEqual(obj["roleRef"]["kind"], "Role")
@@ -432,6 +454,77 @@ class ToolSourceTest(unittest.TestCase):
             self.assertRegex(boot["oci"]["digest"], preflight.OCI_DIGEST)
             self.assertFalse(config.get("presets"))
             self.assertIn("oci", preflight.check_tool_source(manifest))
+
+    def test_cube_values_keep_oci_and_amd64(self):
+        manifest = render_tool_source(preflight.VALUES.parent)
+        config = preflight.tool_source_config(manifest)
+        self.assertEqual(config["bootstrap"]["source"], "oci")
+        self.assertEqual(config["bootstrap"]["mode"], "online")
+        self.assertEqual(config["bootstrap"]["platforms"], ["linux/amd64"])
+        self.assertEqual(config["bootstrap"]["catalog"], "cube-m2-amd64-v1")
+        self.assertEqual(config["bootstrap"]["oci"]["repository"], "docker-hub.gitee.work/gitee-test/agentenv-mise")
+        self.assertRegex(config["bootstrap"]["oci"]["digest"], r"^sha256:[0-9a-f]{64}$")
+        self.assertIn("oci", preflight.check_tool_source(manifest))
+
+    def test_cube_1148_work_and_legacy_defaults(self):
+        chart_1148 = preflight.HERE / "kubecube-1.1.48.tgz"
+        overlay = yaml.safe_load((preflight.VALUES / "envs/cube.yaml").read_text())
+        manifest = render(chart_1148)
+        docs = [d for d in yaml.safe_load_all(manifest) if d]
+        dep = next(d for d in docs if d["kind"] == "Deployment" and d["metadata"]["name"] == "agentenv")
+        env = {e["name"]: e.get("value") for e in dep["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertIn("AGENTENV_WORK_IMAGE", env)
+        self.assertTrue(env["AGENTENV_WORK_IMAGE"].endswith(overlay["global"]["images"]["agentenvRuntimeWork"]))
+        self.assertEqual(env["AGENTENV_BROWSER_DRAFT_URL"], "")
+        self.assertNotIn("AGENTENV_DELIVERY_REGISTRIES", env)
+        self.assertNotIn("AGENTENV_VERIFICATION_IMAGE", env)
+        self.assertNotIn("ARTIFACT_SPOOL_DIR", env)
+
+        # Simulate reusing legacy values that lack delivery/verification/work/archive.
+        legacy = render(
+            chart_1148,
+            "--set", "agentenv.delivery=null,agentenv.verification=null,agentenv.work=null,agentenv.archive=null",
+            managed=False,
+        )
+        legacy_dep = next(d for d in yaml.safe_load_all(legacy) if d and d["kind"] == "Deployment")
+        legacy_env = {e["name"] for e in legacy_dep["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertFalse(
+            {"AGENTENV_WORK_IMAGE", "AGENTENV_BROWSER_DRAFT_URL", "AGENTENV_DELIVERY_REGISTRIES",
+             "AGENTENV_VERIFICATION_IMAGE", "ARTIFACT_SPOOL_DIR", "S3_ENDPOINT"} & legacy_env
+        )
+
+        # Local namespace pool must stay preserved in the Cube compatibility package.
+        local_manifest = render(
+            chart_1148,
+            "--set", "agentenv.cubeServiceAccount.create=false,agentenv.cubeServiceAccount.existingSecret=",
+            managed=False,
+        )
+        local_dep = next(d for d in yaml.safe_load_all(local_manifest) if d and d["kind"] == "Deployment")
+        local_env = {e["name"] for e in local_dep["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertIn("AGENTENV_LOCAL_NAMESPACE_POOL", local_env)
+
+    def test_cube_1148_changerequest_rbac_and_auth_mapping(self):
+        root = preflight.VALUES.parent
+        chart_1148 = preflight.HERE / "kubecube-1.1.48.tgz"
+        manifest = subprocess.check_output([
+            "helm", "template", "kubecube", str(chart_1148), "-n", "kubecube-system",
+            "-f", str(root / "values.yaml"),
+            "-f", str(preflight.VALUES / "profiles/pivot-full.yaml"),
+            "-f", str(preflight.VALUES / "envs/cube.yaml"),
+            "--set", "global.nodeIP=192.0.2.10,agentenv.mcpEnvironmentSecret.key=environment.key",
+            "--set", "agentenv.local.enabled=true,agentenv.local.namespacePool[0]=agentenv-isolated-0",
+            "--set", "agentenv.local.workspace.project=,agentenv.local.workspace.tenant=",
+            "--set", "agentenv.local.pool.networkPolicy.enabled=false,agentenv.local.pool.quota.pods=10",
+            "--set", "agentenv.local.pool.limitRange.default.cpu=100m",
+            "--show-only", "templates/kubecube/auth-mapping-configmap.yaml",
+            "--show-only", "templates/kubecube/rbac/buildin/platform-admin-ag.yaml",
+            "--show-only", "templates/kubecube/rbac/buildin/project-admin-ag.yaml",
+            "--show-only", "templates/kubecube/rbac/buildin/tenant-admin-ag.yaml",
+        ], text=True, stderr=subprocess.PIPE)
+        for sub in ("changerequests/approvals", "changerequests/cancel", "changerequests/land"):
+            self.assertIn(sub, manifest)
+        for perm in ("changerequests.approve:", "changerequests.cancel:", "changerequests.land:"):
+            self.assertIn(perm, manifest)
 
     def test_explicit_v2_oci_render(self):
         manifest = render_tool_source(
