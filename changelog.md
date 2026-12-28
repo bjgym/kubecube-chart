@@ -1,6 +1,21 @@
 # v1.8.3
 
 ## Fix
+- Release formal `linux/amd64` images across all 13 platform and runtime components on `docker-hub.gitee.work/gitee-test/` (built from merged `master` `347fb301` plus CR-16/CR-19 fixes in `pkg/envd`):
+  - `agentenv:v0.1.17` (`sha256:caca2d0bbcfad2ef41ae10c6222f5e6b2016f713a3e5c4cdf5aab744292fa3d8`)
+  - `agentenv-envd:v0.1.6` (`sha256:af6f5e2bb3bbfa3bfaf0da7fad25fafbec791a92ceff9fc1d2c1c40575e56d99`)
+  - `agentenv-browser:v0.1.1` (`sha256:d362449cb14ab06d360da6608323add06db10aaa8120d03191afe18e5d667349`)
+  - `agentenv-runtime-ubuntu:v0.1.6` (`sha256:b0f5933de678430218880bb6b7ad0bd6a2c84484dbe895665d65ed91b4e867c5`, promoted from identical `cr-a656f3a1-amd64`)
+  - `agentenv-runtime-work:v0.1.1` (`sha256:d09f1eb7d3df507d1194bfdc8f76d0d43513de4966783a5029f66b0d475fd363`)
+  - `cube:v1.8.4` (`sha256:06f2750a7c8170e72cd9fe5a38a4a26f796c598d2cc3b0b0fdf9dd9c1ad61b5f`)
+  - `warden:v1.8.3` (`sha256:b2a2d71472009cf8a3d66a57785c4486526dc517b92982154325569e44c4542b`)
+  - `mcp:v0.1.1` (`sha256:572832c4d18df9b17e4b4b071b142debff067ec685fa8c725a7253e2f9ba08ca`)
+  - `frontend:v1.3.18-amd64` (`sha256:8a50dab2f29769ed35769e137d9092e3fda5da04c03bfa82a7276763e5c4b60c`)
+  - `audit:v1.2.1` (`sha256:871af4d5e5aab6187d71d568dbf046a105c79f410d6b919942d30c1725963d4c`)
+  - `webconsole:v1.3.1` (`sha256:465c87bf46947b072e5d688fc5d5a27893b66c0596c823e4c36c2f4721e51b6d`)
+  - `cloudshell:v1.2.7` (`sha256:a54351cecb4673281746bc0f8d1f0a9d505122a4083ff73e84c172856c36862f`)
+  - `netmgmt:v0.1.2` (`sha256:9d7dbf0e9c5cf43ecca57fddf088e409a49f0b435882ab445730e67900d5593f`)
+  - `envd` fixes: decode numeric/boolean/null `Accessibility.AXValue.value` in `browser_snapshot` (CR-16), and fail closed with `not_installed` when an explicit `CHROME_PATH` override is invalid instead of falling back to system Chromium (CR-19).
 - Cube compatibility package 1.1.49-cube.13 rebuilds the AgentEnv envd from
   main `91ce7a8` (adding `/v1/run-capabilities` for the AgentEnv server),
   publishes the existing netmgmt `84cac9e` build as a digest-pinned AMD64
