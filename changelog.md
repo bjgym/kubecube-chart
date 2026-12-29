@@ -1,3 +1,7 @@
+# Chart 1.1.68
+
+- Update Cube to remove obsolete session mode and tool fields from assistant drafts.
+
 # Chart 1.1.67
 
 - Update Cube for scoped approvals and resource group environment calls.

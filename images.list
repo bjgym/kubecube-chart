@@ -15,7 +15,7 @@ docker-hub.gitee.work/gitee-test/alpine:3.20
 docker-hub.gitee.work/gitee-test/executor:v1.23.2-debug
 docker-hub.gitee.work/gitee-test/socat:latest
 docker-hub.gitee.work/gitee-test/coredns:v1.11.1
-docker-hub.gitee.work/gitee-test/cube:v1.8.9
+docker-hub.gitee.work/gitee-test/cube:v1.8.10
 docker-hub.gitee.work/gitee-test/warden:v1.8.3
 docker-hub.gitee.work/gitee-test/warden-init:v1.8.2
 docker-hub.gitee.work/gitee-test/warden-dependence:v1.2.0

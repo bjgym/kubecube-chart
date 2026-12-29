@@ -4,7 +4,7 @@
 global:
   images:
     frontend: docker-hub.gitee.work/gitee-test/frontend:v1.3.23-amd64@sha256:e4cd787af7707972d28d2e213dd304bb18c91b22acf5a9052fdc50feef93a778
-    kubecube: docker-hub.gitee.work/gitee-test/cube:v1.8.9@sha256:10d274cf8a4c9270f0015309ab20c1f059cbd4706a568a8c611df429e4e23836
+    kubecube: docker-hub.gitee.work/gitee-test/cube:v1.8.10@sha256:7b280ee91341233d85e5486d98c92d0e86d9ebc71abbd82bb2935ddfe3be4293
     warden: docker-hub.gitee.work/gitee-test/warden:v1.8.3@sha256:b2a2d71472009cf8a3d66a57785c4486526dc517b92982154325569e44c4542b
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
