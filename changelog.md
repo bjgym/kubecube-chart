@@ -1,3 +1,7 @@
+# Chart 1.1.102
+
+- Retain existing Cloud IDE settings and externally managed AgentEnv assistant resources on upgrade.
+
 # Chart 1.1.100
 
 - Preserve the resource group name in form handoffs and include the existing assistant launcher in the published AgentEnv image.
