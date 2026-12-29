@@ -130,8 +130,8 @@ global:
 
   # Bare names use the hub (docker-hub.gitee.work/gitee-test).
   images:
-    frontend: frontend:v1.3.18-amd64
-    kubecube: cube:v1.8.4
+    frontend: frontend:v1.3.22-amd64
+    kubecube: cube:v1.8.7
     warden: warden:v1.8.3
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
@@ -139,7 +139,7 @@ global:
     webconsole: webconsole:v1.3.1
     cloudshell: cloudshell:v1.2.7
     netmgmt: netmgmt:v0.1.2
-    mcp: mcp:v0.1.1
+    mcp: mcp:v0.1.2
     agentenv: agentenv:v0.1.17
     envd: agentenv-envd:v0.1.6
     agentenvBrowser: agentenv-browser:v0.1.1
