@@ -1,3 +1,7 @@
+# Chart 1.1.75
+
+- Skip pipeline stages without a Job during cancellation and log collection on ARM64.
+
 # Chart 1.1.74
 
 - Use the verified namespace placement for ordinary session environment creation on ARM64.

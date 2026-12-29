@@ -3,10 +3,10 @@ global:
   images:
     frontend: docker-hub.gitee.work/gitee-test/frontend:v1.9.5-arm64@sha256:fcacef1c6882051576176818425bf5ce0bca599dc944295db02dd6609823cd8b
     kubecube: docker-hub.gitee.work/gitee-test/kubecube:v1.9.5-arm64@sha256:3ee0374249b401c5ebda253b08ea5a76d3de672b022e2f5bc6ccfed64e1dbb0d
-    agentenv: docker-hub.gitee.work/gitee-test/agentenv:v1.9.6-arm64@sha256:0be33bf64b57f6f82ec21a2e773107961547cfb4f1aac6d79813cdab40f341c4
+    agentenv: docker-hub.gitee.work/gitee-test/agentenv:v1.9.7-arm64@sha256:8e279fe1b138e7956089a4bb04a218184665c4b09ac6f68963bc1ea6042ca514
     envd: docker-hub.gitee.work/gitee-test/agentenv-envd:v1.9.3-arm64@sha256:cef735f2e153278ce2d243a6beaf4a54c09de10ef08c31d8256c9bc913cb35a6
     mcp: docker-hub.gitee.work/gitee-test/mcp:v1.9.6-arm64@sha256:d4486675fd1a915c4eaa046df5600f806d584ab27c108d922b125f1723795f68
 frontend:
   image: ""
 agentenv:
-  toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:v1.9.6-arm64@sha256:0be33bf64b57f6f82ec21a2e773107961547cfb4f1aac6d79813cdab40f341c4
+  toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:v1.9.7-arm64@sha256:8e279fe1b138e7956089a4bb04a218184665c4b09ac6f68963bc1ea6042ca514
