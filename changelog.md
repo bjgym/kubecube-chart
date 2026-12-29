@@ -1,3 +1,7 @@
+# Chart 1.1.97
+
+- Pin the AMD64 console with the session permission, target preview and approval reset fixes.
+
 # Chart 1.1.86
 
 - Align ARM64 session permissions, previews and rebuild behavior with MCP discovery.

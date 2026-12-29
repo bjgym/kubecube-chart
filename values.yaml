@@ -130,7 +130,7 @@ global:
 
   # Bare names use the hub (docker-hub.gitee.work/gitee-test).
   images:
-    frontend: frontend:v1.3.31-amd64
+    frontend: frontend:v1.3.32-amd64
     kubecube: cube:v1.8.15-amd64
     warden: warden:v1.8.3
     wardenInit: warden-init:v1.8.2
