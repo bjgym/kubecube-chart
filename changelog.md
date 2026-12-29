@@ -1,3 +1,7 @@
+# Chart 1.1.76
+
+- Use ApplicationEnvironment for approval of application environment operations on ARM64.
+
 # Chart 1.1.75
 
 - Skip pipeline stages without a Job during cancellation and log collection on ARM64.

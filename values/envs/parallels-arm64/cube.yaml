@@ -1,11 +1,11 @@
 # Apply after the existing ARM64 pivot values. Keep dependency images and network settings.
 global:
   images:
-    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.9.5-arm64@sha256:fcacef1c6882051576176818425bf5ce0bca599dc944295db02dd6609823cd8b
-    kubecube: docker-hub.gitee.work/gitee-test/kubecube:v1.9.5-arm64@sha256:3ee0374249b401c5ebda253b08ea5a76d3de672b022e2f5bc6ccfed64e1dbb0d
+    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.9.6-arm64@sha256:e75f1b7cfc3b9fae67c3a284f00d2cb92ca475ba5c714a7a113c0de74e31b23e
+    kubecube: docker-hub.gitee.work/gitee-test/kubecube:v1.9.6-arm64@sha256:fe0a36fddea1afbef587fa730981ebf3c368a51c9a01b6d51c4af84792ec8532
     agentenv: docker-hub.gitee.work/gitee-test/agentenv:v1.9.7-arm64@sha256:8e279fe1b138e7956089a4bb04a218184665c4b09ac6f68963bc1ea6042ca514
     envd: docker-hub.gitee.work/gitee-test/agentenv-envd:v1.9.3-arm64@sha256:cef735f2e153278ce2d243a6beaf4a54c09de10ef08c31d8256c9bc913cb35a6
-    mcp: docker-hub.gitee.work/gitee-test/mcp:v1.9.6-arm64@sha256:d4486675fd1a915c4eaa046df5600f806d584ab27c108d922b125f1723795f68
+    mcp: docker-hub.gitee.work/gitee-test/mcp:v1.9.7-arm64@sha256:160be10797b9106a449a647e0f25f2f0252c7b25b832b4c1aff55b7a2c7fa365
 frontend:
   image: ""
 agentenv:
