@@ -1,3 +1,7 @@
+# Chart 1.1.98
+
+- Pin the AMD64 Cube and console images for assistant form drafts and single-use platform MCP handoffs.
+
 # Chart 1.1.97
 
 - Pin the AMD64 console with the session permission, target preview and approval reset fixes.
