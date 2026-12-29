@@ -170,6 +170,10 @@ spec:
               value: /etc/cube-tls/ca.crt
             - name: CUBE_TLS_SERVER_NAME
               value: {{ include "kubecube.agentenvCubeTLSServerName" . | quote }}
+            {{- if .Values.frontend.tls.enabled }}
+            - name: GATEWAY_PUBLIC_TLS_CERT_FILE
+              value: /etc/frontend-tls/tls.crt
+            {{- end }}
             {{- $auditURL := include "kubecube.agentenvAuditURL" . | trim }}
             {{- if $auditURL }}
             - name: AUDIT_URL
@@ -315,6 +319,12 @@ spec:
             - name: cube-ca
               mountPath: /etc/cube-tls
               readOnly: true
+            {{- if .Values.frontend.tls.enabled }}
+            # Only the public certificate is mounted. tls.key never enters the pod.
+            - name: frontend-tls
+              mountPath: /etc/frontend-tls
+              readOnly: true
+            {{- end }}
             {{- if eq $localOrchestrator "true" }}
             # Projected and rotated by kubelet at the standard in-cluster path.
             # Only this backend Deployment mounts it; runtime environment Pods
@@ -348,6 +358,14 @@ spec:
             items:
               - key: ca.crt
                 path: ca.crt
+        {{- if .Values.frontend.tls.enabled }}
+        - name: frontend-tls
+          secret:
+            secretName: {{ required "frontend.tls.secretName must be set when frontend.tls.enabled is true" .Values.frontend.tls.secretName }}
+            items:
+              - key: tls.crt
+                path: tls.crt
+        {{- end }}
         {{- if eq $localOrchestrator "true" }}
         - name: agentenv-orchestrator-token
           projected:

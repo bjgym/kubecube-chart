@@ -2,9 +2,25 @@
 
 - Upgrade Cube to v1.8.7 and frontend to v1.3.22-amd64 together. Keep the CRD upgrade hook enabled for administrator approval rules.
 
+# Chart 1.1.64
+
+- Ship Cube v1.8.5, MCP v0.1.2 and frontend v1.3.20-amd64 with the unified session CRDs and decision window. Upgrade all three together. Check for legacy spec.modificationApproval data before upgrading.
+
 # v1.8.3
 
+## Feature
+- Port Exposure & Local Agent Dispatch release (`linux/amd64` images on `docker-hub.gitee.work/gitee-test/`):
+  - `agentenv:v0.1.18` (`sha256:3704119c247f70cecfc845d50b2d789cac52a2c7e237e18cff2e6ee3c847f032`)
+  - `agentenv-envd:v0.1.7` (`sha256:731deeea4a9fc0f364b300cebb3aeaa6cf8f5df395021230bf8e9b472cca44ca`)
+  - `frontend:v1.3.19-amd64` (`sha256:eb911973882f49118a39ae6b6a2ce4746ca7f5d767505c90ba6ca36a288c6e67`)
+  - `agentenv-runtime-ubuntu:v0.1.7` (`sha256:d8fe7fc9723030dc750ed1de3d69f84b0cb60d3363d76b8ae2b84b2885bead5b`, thin `headless` dsh profile layer on `v0.1.6`)
+  - `agentenv-runtime-work:v0.1.2` (`sha256:9f35daaf0d514d6a07bd2667c779215eb597e5486769e0a42e584e29eb01921d`, thin `headless` dsh profile layer on `v0.1.1`)
+  - Port exposure: `envd` loopback bridge (`28000–28999`, `port-bridges.json` recovery, legacy hot migration), `socat:18000` Restricted PSS, reserved port blacklist, quota (10), duplicate `409 Conflict`, `AIPool` routing, dual UI status badges & host-matched open link.
+  - Local agent dispatch: `env_external` single-environment PAT (default 45 tools, optional `allow_expose` 47 tools), 7 `env_run_*` + `env_unexpose` MCP tools, unlocked headless `dsh` with `final_text` de-noising & `resume_session_id`, `artifact_globs` S3-free collection + `agw_*` REST download, `workspaceLease` coexistence with Mesh/Multica, `GET /v1/mcp-gateway/ca.crt`, console connect modal, and `.agents/skills/agentenv-remote-delegate/`.
+
 ## Fix
+- Fix `LD-08/LD-09` by shipping the missing `@deepseek-ai/dsh-headless` bundle in the `headless` dsh profile of both runtime images: `agentenv-runtime-ubuntu:v0.1.8` (`sha256:883b7421a0139c9eff7ef5073217371248a037eb6a9ffad2ddc85046feed6595`) and `agentenv-runtime-work:v0.1.3` (`sha256:d1bb06aa56313e2cf3dc2cb7674739179519b0a712206eb5fad6d39466071975`).
+- Ship `agentenv:v0.1.19` (`sha256:7c822b914feea2f3353149a047b496caa187851da297fc8d39f98356bfd6fa01`) and `agentenv-envd:v0.1.8` (`sha256:139b902b9a1d572e9c02aec3ba9207c21ce7cd2ea94e7004302114d9826baf26`) with the five E2E defect fixes: PE-13 (pool gateway ingress policy admits only gateway Pods on TCP 18000), LD-05, LD-01, LD-08/LD-09, and LD-10.
 - Release formal `linux/amd64` images across all 13 platform and runtime components on `docker-hub.gitee.work/gitee-test/` (built from merged `master` `347fb301` plus CR-16/CR-19 fixes in `pkg/envd`):
   - `agentenv:v0.1.17` (`sha256:caca2d0bbcfad2ef41ae10c6222f5e6b2016f713a3e5c4cdf5aab744292fa3d8`)
   - `agentenv-envd:v0.1.6` (`sha256:af6f5e2bb3bbfa3bfaf0da7fad25fafbec791a92ceff9fc1d2c1c40575e56d99`)

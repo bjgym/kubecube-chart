@@ -227,6 +227,31 @@ spec:
       ports:
         - protocol: TCP
           port: {{ $llmPort }}
+---
+# Dedicated ingress for socat gateway Pods only. The isolation baseline above
+# admits no external NodePort traffic; this policy opens just the socat listen
+# port on gateway Pods (agentenv.kubecube.io/gateway-for present), leaving
+# runtime and middleware Pods under the baseline. Retained with the namespace
+# like the isolation policy so a kept pool namespace keeps the same routes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentenv-gateway-ingress
+  namespace: {{ $name }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    kubecube.io/app: agentenv
+spec:
+  podSelector:
+    matchExpressions:
+      - key: agentenv.kubecube.io/gateway-for
+        operator: Exists
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 18000
 {{- if eq (include "kubecube.agentenvPoolMCP" $root) "true" }}
 ---
 # Unlike the isolation baseline this grant is removed on disable or uninstall.

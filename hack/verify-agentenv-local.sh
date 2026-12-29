@@ -522,6 +522,44 @@ def check_pool(docs, label, expected, want_netpol=True):
             fail('%s: pool namespace %s needs the isolation NetworkPolicy, found %d' % (label, name, len(netpols)))
         if not want_netpol and netpols:
             fail('%s: networkPolicy.enabled=false must not render a pool NetworkPolicy in %s' % (label, name))
+        # PE-13: external NodePort traffic to socat gateway Pods must be admitted
+        # by a dedicated policy selecting only gateway Pods, not by widening the
+        # isolation baseline that also covers runtime and middleware Pods.
+        gateways = objects(docs, 'NetworkPolicy', 'agentenv-gateway-ingress', name)
+        if want_netpol and len(gateways) != 1:
+            fail('%s: pool namespace %s needs exactly one agentenv-gateway-ingress NetworkPolicy, found %d'
+                 % (label, name, len(gateways)))
+        if not want_netpol and gateways:
+            fail('%s: networkPolicy.enabled=false must not render agentenv-gateway-ingress in %s' % (label, name))
+        if gateways:
+            gw = gateways[0]
+            gw_meta = gw.get('metadata') or {}
+            if (gw_meta.get('annotations') or {}).get('helm.sh/resource-policy') != 'keep':
+                fail('%s: agentenv-gateway-ingress in %s must stay retained with the namespace' % (label, name))
+            if (gw_meta.get('labels') or {}).get('kubecube.io/app') != 'agentenv':
+                fail('%s: agentenv-gateway-ingress in %s must carry label kubecube.io/app=agentenv' % (label, name))
+            gw_spec = gw.get('spec') or {}
+            if gw_spec.get('policyTypes') != ['Ingress']:
+                fail('%s: agentenv-gateway-ingress in %s must be an Ingress-only policy, got %r'
+                     % (label, name, gw_spec.get('policyTypes')))
+            gw_sel = gw_spec.get('podSelector') or {}
+            exprs = gw_sel.get('matchExpressions') or []
+            if ('matchLabels' in gw_sel or len(exprs) != 1
+                    or exprs[0].get('key') != 'agentenv.kubecube.io/gateway-for'
+                    or exprs[0].get('operator') != 'Exists'):
+                fail('%s: agentenv-gateway-ingress in %s must select only Pods with gateway-for present, got %r'
+                     % (label, name, gw_sel))
+            rules = gw_spec.get('ingress') or []
+            ok_rule = (
+                len(rules) == 1
+                and 'from' not in rules[0]
+                and len(rules[0].get('ports') or []) == 1
+                and rules[0]['ports'][0].get('protocol') == 'TCP'
+                and str(rules[0]['ports'][0].get('port')) == '18000'
+            )
+            if not ok_rule:
+                fail('%s: agentenv-gateway-ingress in %s must admit TCP 18000 from any peer only, got %r'
+                     % (label, name, rules))
 
         if quotas:
             hard = quotas[0].get('spec', {}).get('hard', {})
