@@ -1,3 +1,7 @@
+# Chart 1.1.86
+
+- Align ARM64 session permissions, previews and rebuild behavior with MCP discovery.
+
 # Chart 1.1.84
 
 - Show effective AgentEnv tools in the shared ARM64 session preview.
