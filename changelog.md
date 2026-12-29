@@ -1,3 +1,7 @@
+# Chart 1.1.73
+
+- Pin the ARM64 envd runtime for the existing browser tools.
+
 # Chart 1.1.72
 
 - Align the 57 user and 38 fixed environment tools, discovery and owner approvals on ARM64.
