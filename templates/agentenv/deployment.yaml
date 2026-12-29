@@ -194,6 +194,8 @@ spec:
             {{- end }}
             - name: AGENTENV_RUNTIME_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvRuntimeUbuntu "override" "" "root" .) | quote }}
+            - name: AGENTENV_ASSISTANT_IMAGE
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenv "override" .Values.agentenv.image "root" .) | quote }}
             - name: ENVD_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.envd "override" .Values.agentenv.envdImage "root" .) | quote }}
             - name: BROWSER_IMAGE
