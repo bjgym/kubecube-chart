@@ -1,3 +1,19 @@
+# Chart 1.1.72
+
+- Align the 57 user and 38 fixed environment tools, discovery and owner approvals on ARM64.
+
+# Chart 1.1.71
+
+- Pass file and process log queries through the ARM64 local AgentEnv proxy.
+
+# Chart 1.1.70
+
+- Pin MCP for ordinary session discovery and AgentEnv for file reads on the ARM64 pivot.
+
+# Chart 1.1.69
+
+- Allow native AgentEnv tools on ordinary sessions and pin the ARM64 pivot images in values/envs/parallels-arm64/cube.yaml.
+
 # Chart 1.1.68
 
 - Update Cube to remove obsolete session mode and tool fields from assistant drafts.

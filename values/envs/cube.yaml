@@ -1,3 +1,4 @@
+# For the 6001 ARM64 pivot use parallels-arm64/cube.yaml instead.
 # Upgrade configuration for the existing Cube cluster, layered after
 # values/profiles/pivot-full.yaml. It reuses the existing credentials and
 # dependency images and preserves monitoring, logging, and the access mode.
