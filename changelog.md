@@ -1,3 +1,11 @@
+# Chart 1.1.67
+
+- Update Cube for scoped approvals and resource group environment calls.
+
+# Chart 1.1.66
+
+- Ship the unified AgentSession schema and the matching Cube, MCP and console images.
+
 # Chart 1.1.65
 
 - Upgrade Cube to v1.8.7 and frontend to v1.3.22-amd64 together. Keep the CRD upgrade hook enabled for administrator approval rules.

@@ -1542,7 +1542,7 @@ spec:
                     an empty port list means every port.
                   properties:
                     cidr:
-                      description: CIDR is an IP block, for example 192.0.2.0/24.
+                      description: CIDR is an IP block, for example 10.0.0.0/8.
                       type: string
                     groupNamespace:
                       description: GroupNamespace allows egress to the resource group's
@@ -1639,9 +1639,6 @@ spec:
   - additionalPrinterColumns:
     - jsonPath: .spec.groupRef.name
       name: Group
-      type: string
-    - jsonPath: .spec.mode
-      name: Mode
       type: string
     - jsonPath: .status.phase
       name: Phase
@@ -1888,16 +1885,6 @@ spec:
                 - namespace
                 - uid
                 type: object
-              mode:
-                description: Mode is readonly or sandbox. It is kept for legacy sessions;
-                  a new session may omit it and let sandbox.enabled and capabilities
-                  describe what it may do. A session that can write outside a sandbox
-                  must say so with an explicit capability and operation rule, never
-                  with mode alone.
-                enum:
-                - readonly
-                - sandbox
-                type: string
               owner:
                 description: SessionOwner is who authorized the session and which
                   client holds it. Every action a session takes traces back to the
@@ -1921,9 +1908,9 @@ spec:
                   of the session's own TTL."
                 properties:
                   enabled:
-                    description: Enabled asks for a disposable sandbox. When omitted,
-                      a session with mode sandbox keeps its old meaning; a readonly
-                      session has no sandbox.
+                    description: Enabled is the sole control of whether the session
+                      has a sandbox. An omitted value is treated as false, which is
+                      a readonly session.
                     type: boolean
                   quotaCap:
                     additionalProperties:
