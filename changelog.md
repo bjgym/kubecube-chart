@@ -1,3 +1,11 @@
+# Chart 1.1.104
+
+- Check the approvals subresource when showing change request actions in the console.
+
+# Chart 1.1.103
+
+- Allow change requests to enter Pending and omit the password hash from user creation audits.
+
 # Chart 1.1.102
 
 - Retain existing Cloud IDE settings and externally managed AgentEnv assistant resources on upgrade.
