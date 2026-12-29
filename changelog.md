@@ -1,3 +1,7 @@
+# Chart 1.1.83
+
+- Preserve mixed session targets and approve pinned application environment operations on ARM64.
+
 # Chart 1.1.76
 
 - Use ApplicationEnvironment for approval of application environment operations on ARM64.

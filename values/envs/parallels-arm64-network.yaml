@@ -4,6 +4,6 @@ global:
   componentsEnable:
     netmgmt: "true"
 frontend:
-  image: "docker-hub.gitee.work/gitee-test/frontend:v1.9.6-arm64@sha256:e75f1b7cfc3b9fae67c3a284f00d2cb92ca475ba5c714a7a113c0de74e31b23e"
+  image: "docker-hub.gitee.work/gitee-test/frontend:v1.9.8-arm64@sha256:a96cd2416c7b148150993ee075d82281ef085e7eb12bda396e9d3f400dcb4e4e"
 netmgmt:
   image: "docker-hub.gitee.work/gitee-test/netmgmt:v1.9.2-netpol.20261228-84cac9e-arm64@sha256:25bab533afb6a7abc016fc4d5447e5092fc3fa078b05b29bb0e993d033edd59d"
