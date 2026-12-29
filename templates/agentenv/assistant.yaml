@@ -1,0 +1,51 @@
+{{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
+{{- $ns := include "kubecube.namespace" . -}}
+{{- $secret := lookup "v1" "Secret" $ns "agentenv-assistant" -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: agentenv-assistant
+  namespace: {{ $ns }}
+data:
+  token: {{ if $secret }}{{ $secret.data.token | quote }}{{ else }}{{ randAlphaNum 48 | b64enc | quote }}{{ end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentenv-assistant
+  namespace: {{ $ns }}
+data:
+  launcher.js: |
+{{ .Files.Get "files/assistant-launcher.js" | indent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentenv-assistant
+  namespace: {{ $ns }}
+spec:
+  selector:
+    kubecube.io/app: agentenv-assistant
+  ports:
+    - port: 8090
+      targetPort: 8090
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agentenv-assistant
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      kubecube.io/app: agentenv-assistant
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              kubecube.io/app: agentenv
+      ports:
+        - port: 8090
+  egress: []
+{{- end }}

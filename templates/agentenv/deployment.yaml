@@ -74,6 +74,11 @@ spec:
             - name: llm-proxy
               containerPort: {{ .Values.agentenv.llmProxyPort | default 8081 | int }}
           env:
+            - name: ASSISTANT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: agentenv-assistant
+                  key: token
             {{- if $registrySecret }}
             - name: AGENTENV_DELIVERY_REGISTRIES
               value: /etc/agentenv/delivery/rules.json
@@ -290,8 +295,6 @@ spec:
             successThreshold: 1
             failureThreshold: 3
           volumeMounts:
-            - name: assistant-tmp
-              mountPath: /tmp
             {{- if $registrySecret }}
             - name: delivery-registry
               mountPath: /etc/agentenv/delivery
@@ -319,9 +322,6 @@ spec:
               readOnly: true
             {{- end }}
       volumes:
-        - name: assistant-tmp
-          emptyDir:
-            sizeLimit: 256Mi
         {{- if $registrySecret }}
         - name: delivery-registry
           secret:
