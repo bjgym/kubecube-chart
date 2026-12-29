@@ -1,3 +1,7 @@
+# Chart 1.1.84
+
+- Show effective AgentEnv tools in the shared ARM64 session preview.
+
 # Chart 1.1.83
 
 - Preserve mixed session targets and approve pinned application environment operations on ARM64.

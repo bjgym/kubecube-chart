@@ -1,7 +1,7 @@
 # Apply after the existing ARM64 pivot values. Keep dependency images and network settings.
 global:
   images:
-    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.9.8-arm64@sha256:a96cd2416c7b148150993ee075d82281ef085e7eb12bda396e9d3f400dcb4e4e
+    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.9.9-arm64@sha256:792e1787505ccaca361fbf980335778c680055c6b9685ef6544ee708bcb73294
     kubecube: docker-hub.gitee.work/gitee-test/kubecube:v1.9.7-arm64@sha256:62a4d7c85ab4ab8cbf2761d5060c1cbecf3ea5f71aee99933998305f20ec5f29
     agentenv: docker-hub.gitee.work/gitee-test/agentenv:v1.9.7-arm64@sha256:8e279fe1b138e7956089a4bb04a218184665c4b09ac6f68963bc1ea6042ca514
     envd: docker-hub.gitee.work/gitee-test/agentenv-envd:v1.9.3-arm64@sha256:cef735f2e153278ce2d243a6beaf4a54c09de10ef08c31d8256c9bc913cb35a6
