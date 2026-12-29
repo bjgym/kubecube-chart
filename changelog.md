@@ -1,3 +1,7 @@
+# Chart 1.1.103
+
+- Update Parallels ARM64 images for session permissions, effective previews and live MCP refresh.
+
 # Chart 1.1.102
 
 - Retain existing Cloud IDE settings and externally managed AgentEnv assistant resources on upgrade.
