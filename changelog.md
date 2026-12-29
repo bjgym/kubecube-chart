@@ -1,3 +1,7 @@
+# Chart 1.1.100
+
+- Preserve the resource group name in form handoffs and include the existing assistant launcher in the published AgentEnv image.
+
 # Chart 1.1.98
 
 - Pin the AMD64 Cube and console images for assistant form drafts and single-use platform MCP handoffs.
