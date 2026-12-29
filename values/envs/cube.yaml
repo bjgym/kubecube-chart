@@ -4,7 +4,7 @@
 # dependency images and preserves monitoring, logging, and the access mode.
 global:
   images:
-    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.3.33-amd64@sha256:7e813c331b57daeb432f797cc97c33efc0b12aeb8eda4563b698cf121456f055
+    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.3.35-amd64@sha256:49200b34a8a9adb0d5a6bcbd5092b937af66a796d798ba0383e250cfdfb7ab3f
     kubecube: docker-hub.gitee.work/gitee-test/cube:v1.8.16-amd64@sha256:b80ebe0d9f356ec2a4a65f93fd918d3a118f567f20d9d10139a27b58a5e76d23
     warden: docker-hub.gitee.work/gitee-test/warden:v1.8.3@sha256:b2a2d71472009cf8a3d66a57785c4486526dc517b92982154325569e44c4542b
     wardenInit: warden-init:v1.8.2
@@ -14,7 +14,7 @@ global:
     cloudshell: docker-hub.gitee.work/gitee-test/cloudshell:v1.2.7@sha256:a54351cecb4673281746bc0f8d1f0a9d505122a4083ff73e84c172856c36862f
     netmgmt: docker-hub.gitee.work/gitee-test/netmgmt:v0.1.2@sha256:9d7dbf0e9c5cf43ecca57fddf088e409a49f0b435882ab445730e67900d5593f
     mcp: docker-hub.gitee.work/gitee-test/mcp:v0.1.7-amd64@sha256:ffce570059e102a94be40c9234902ab9782619f3f82d99e534f0f02a0a1d6bc8
-    agentenv: docker-hub.gitee.work/gitee-test/agentenv:v0.1.25@sha256:6064605885273fa6ad69c5aa226651a6b52fd67f5f4ff2c97f3a43c18aeb45a3
+    agentenv: docker-hub.gitee.work/gitee-test/agentenv:v0.1.26@sha256:1d3faa8159207de4f0189667e12f1bcbb91b39166a8f1cbc3b0c912b01466dae
     envd: docker-hub.gitee.work/gitee-test/agentenv-envd:v0.1.10@sha256:b204cbfeed53931e8fd0c5caa980771c1850c67757fb0f09ca97b422646cbb4e
     agentenvBrowser: docker-hub.gitee.work/gitee-test/agentenv-browser:v0.1.1@sha256:d362449cb14ab06d360da6608323add06db10aaa8120d03191afe18e5d667349
     agentenvRuntimeUbuntu: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.8@sha256:883b7421a0139c9eff7ef5073217371248a037eb6a9ffad2ddc85046feed6595
@@ -59,7 +59,7 @@ agentenv:
   envdImage: ""
   browserImage: ""
   # Keep the tool exporter aligned with the released AgentEnv and Ubuntu runtime images.
-  toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:v0.1.25@sha256:6064605885273fa6ad69c5aa226651a6b52fd67f5f4ff2c97f3a43c18aeb45a3
+  toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:v0.1.26@sha256:1d3faa8159207de4f0189667e12f1bcbb91b39166a8f1cbc3b0c912b01466dae
   toolsRuntimeImage: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.8@sha256:883b7421a0139c9eff7ef5073217371248a037eb6a9ffad2ddc85046feed6595
   local:
     aiPoolWithManagedIdentity: true

@@ -204,6 +204,37 @@ spec:
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.envd "override" .Values.agentenv.envdImage "root" .) | quote }}
             - name: BROWSER_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvBrowser "override" .Values.agentenv.browserImage "root" .) | quote }}
+            {{- $ide := default dict .Values.agentenv.cloudIDE }}
+            {{- if and $ide.workspace $ide.providers $ide.providers.vscode $ide.resources $ide.lifecycle $ide.access }}
+            - name: AGENTENV_WORKSPACE_PVC_ENABLED
+              value: {{ $ide.workspace.pvcEnabled | quote }}
+            - name: AGENTENV_WORKSPACE_DEFAULT_SIZE
+              value: {{ $ide.workspace.defaultSize | quote }}
+            - name: AGENTENV_WORKSPACE_STORAGE_CLASS
+              value: {{ $ide.workspace.storageClassName | quote }}
+            - name: AGENTENV_CLOUD_IDE_ENABLED
+              value: {{ $ide.enabled | quote }}
+            - name: IDE_VSCODE_IMAGE
+              value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvIdeVscode "override" .Values.agentenv.ideVscodeImage "root" .) | quote }}
+            - name: AGENTENV_CLOUD_IDE_DEFAULT_PROVIDER
+              value: "vscode"
+            - name: AGENTENV_CLOUD_IDE_VSCODE_GALLERY_URL
+              value: {{ $ide.providers.vscode.openVSXGalleryURL | quote }}
+            - name: AGENTENV_CLOUD_IDE_VSCODE_ITEM_URL
+              value: {{ $ide.providers.vscode.openVSXItemURL | quote }}
+            - name: AGENTENV_CLOUD_IDE_DEFAULT_PROFILE
+              value: {{ $ide.resources.defaultProfile | quote }}
+            - name: AGENTENV_CLOUD_IDE_RESOURCE_PROFILES
+              value: {{ $ide.resources.profiles | toJson | quote }}
+            - name: AGENTENV_CLOUD_IDE_IDLE_TIMEOUT_MINUTES
+              value: {{ $ide.lifecycle.idleTimeoutMinutes | quote }}
+            - name: AGENTENV_CLOUD_IDE_PERMISSION_RECHECK_SECONDS
+              value: {{ $ide.lifecycle.permissionRecheckSeconds | quote }}
+            - name: AGENTENV_CLOUD_IDE_ALLOW_SAME_ORIGIN
+              value: {{ $ide.access.allowSameOrigin | quote }}
+            - name: AGENTENV_CLOUD_IDE_DOMAIN
+              value: {{ $ide.access.domain | quote }}
+            {{- end }}
             - name: GIT_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvGit "override" .Values.agentenv.gitImage "root" .) | quote }}
             - name: PIPELINE_BUILDER_IMAGE

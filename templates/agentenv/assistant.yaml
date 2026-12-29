@@ -1,4 +1,4 @@
-{{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
+{{- if and (eq (include "kubecube.agentenvEnabled" .) "true") (ne (include "kubecube.valueEnabled" .Values.agentenv.assistantExistingResources) "true") }}
 {{- $ns := include "kubecube.namespace" . -}}
 {{- $secret := lookup "v1" "Secret" $ns "agentenv-assistant" -}}
 apiVersion: v1
