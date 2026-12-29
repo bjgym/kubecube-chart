@@ -1,3 +1,7 @@
+# Chart 1.1.65
+
+- Upgrade Cube to v1.8.7 and frontend to v1.3.22-amd64 together. Keep the CRD upgrade hook enabled for administrator approval rules.
+
 # v1.8.3
 
 ## Fix
