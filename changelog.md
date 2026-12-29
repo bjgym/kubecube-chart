@@ -1,3 +1,7 @@
+# Chart 1.1.74
+
+- Use the verified namespace placement for ordinary session environment creation on ARM64.
+
 # Chart 1.1.73
 
 - Pin the ARM64 envd runtime for the existing browser tools.
