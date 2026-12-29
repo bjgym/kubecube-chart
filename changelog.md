@@ -1,3 +1,7 @@
+# Unreleased
+
+- Allow Helm workspace actions to wait for readiness and accept base64-encoded offline charts through the console proxy.
+
 # Chart 1.1.98
 
 - Pin the AMD64 Cube and console images for assistant form drafts and single-use platform MCP handoffs.

@@ -99,6 +99,20 @@ location ^~ /api/v2/logseer/ {
     proxy_pass $target;
 }
 
+# Helm waits for workload readiness. Keep the longer timeout and base64
+# package allowance local to this API, including offline repository tests.
+location ^~ /api/v1/cube/helm/ {
+    client_max_body_size 1500k;
+    proxy_read_timeout 520s;
+    proxy_pass https://cube;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    {{- if .Values.frontend.tls.enabled }}
+    proxy_cookie_flags Authorization secure;
+    {{- end }}
+}
+
 location ^~ /api/v1/cube/ {
     proxy_pass https://cube;
     # The address the browser used, forwarded rather than replaced.
