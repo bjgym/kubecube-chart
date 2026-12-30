@@ -1,6 +1,7 @@
-# Unreleased
+# Chart 1.1.103-helm.1
 
 - Allow Helm workspace actions to wait for readiness and accept base64-encoded offline charts through the console proxy.
+- To enable workspace Helm, supply the corresponding Cube and frontend images through `global.images.kubecube` and `global.images.frontend`. The default published image pins are unchanged.
 
 # Chart 1.1.102
 
