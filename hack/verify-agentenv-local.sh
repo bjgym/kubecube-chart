@@ -126,6 +126,23 @@ render "$workdir/managed-ai.yaml" \
   --set-json 'agentenv.local.aiSourceNamespaces=["mesh-runtime","project-b"]' \
   --set-json 'agentenv.local.namespacePool=["pool-a","pool-b"]' \
   --set-string 'agentenv.local.pool.proxySourceCIDRs={10.9.9.9/32,10.9.9.10/32}'
+review_sources=(
+  --set global.componentsEnable.agentenv=true,agentenv.cubeServiceAccount.create=true
+  --set agentenv.local.aiPoolWithManagedIdentity=true,agentenv.cloudIDE.enabled=false
+  --set-json 'agentenv.cubeServiceAccount.sharedNamespaces=["mesh-runtime","shared-only"]'
+  --set-json 'agentenv.local.aiSourceNamespaces=["mesh-runtime","project-b"]'
+  --set-json 'agentenv.local.namespacePool=["pool-a","pool-b"]'
+)
+render "$workdir/task-reviews.yaml" "${review_sources[@]}" \
+  --set-json 'agentenv.cloudIDE.lifecycle.taskReviewNamespaces=["mesh-runtime","shared-only","project-b"]'
+for invalid in '["pool-a"]' '["kube-system"]' '["unknown"]' '["project-b","project-b"]' '"mesh-runtime"'; do
+  if helm template "$RELEASE" "$CHART" -n kubecube-system "${review_sources[@]}" \
+    --set-json "agentenv.cloudIDE.lifecycle.taskReviewNamespaces=$invalid" >"$workdir/task-error" 2>&1 ||
+    ! grep -q 'taskReviewNamespaces' "$workdir/task-error"; then
+    echo "FAIL: expected taskReviewNamespaces validation for $invalid" >&2
+    exit 1
+  fi
+done
 render "$workdir/managed-ai-local-off.yaml" \
   --set-string global.componentsEnable.agentenv=true \
   --set agentenv.cubeServiceAccount.create=true \
@@ -149,11 +166,63 @@ render "$workdir/managed-ai-explicit.yaml" \
 render "$workdir/reused-values.yaml" \
   --is-upgrade --set-string global.componentsEnable.agentenv=true \
   --set agentenv.cubeServiceAccount.create=false \
+  --set 'agentenv.cloudIDE=null,global.images.agentenvIdeVscode=null' \
   --set 'agentenv.delivery=null,agentenv.verification=null,agentenv.work=null,agentenv.archive=null,global.images.agentenvRuntimeWork=null'
 render "$workdir/false-features.yaml" \
   --is-upgrade --set-string global.componentsEnable.agentenv=true \
   --set agentenv.cubeServiceAccount.create=false \
+  --set agentenv.assistantExistingResources=true \
+  --set-string agentenv.cloudIDE.enabled=false \
   --set-string 'agentenv.archive.enabled=false,agentenv.verification.enabled=false,agentenv.work.enabled=false'
+render "$workdir/ide-provider-off.yaml" \
+  --set global.componentsEnable.agentenv=true,agentenv.cloudIDE.providers.vscode.enabled=false \
+  --set frontend.tls.enabled=true,frontend.tls.secretName=console,agentenv.cloudIDE.access.domain=ide.example.com \
+  --set global.storageClass=global-sc
+render "$workdir/ide-domain.yaml" \
+  --set global.componentsEnable.agentenv=true,frontend.tls.enabled=true,frontend.tls.secretName=console \
+  --set-string agentenv.cloudIDE.access.domain=IDE.Example.com.
+if helm template "$RELEASE" "$CHART" --set global.componentsEnable.agentenv=true \
+  --set-string agentenv.cloudIDE.access.domain=https://ide.example.com >"$workdir/ide-domain.out" 2>&1 ||
+  ! grep -q 'agentenv.cloudIDE.access.domain' "$workdir/ide-domain.out"; then
+  echo 'FAIL: Cloud IDE domain must be a bare DNS suffix' >&2
+  exit 1
+fi
+render "$workdir/ide-custom.yaml" \
+  --set global.componentsEnable.agentenv=true,global.storageClass=global-sc \
+  --set agentenv.ideVscodeImage=registry.example.com/tools/ide:test \
+  --set agentenv.cloudIDE.workspace.pvcEnabled=false,agentenv.cloudIDE.workspace.storageClassName=custom-sc \
+  --set agentenv.cloudIDE.workspace.defaultSize=20Gi,agentenv.cloudIDE.resources.defaultProfile=light \
+  --set agentenv.cloudIDE.resources.profiles.light.requests.memory=384Mi \
+  --set agentenv.cloudIDE.lifecycle.idleTimeoutMinutes=30,agentenv.cloudIDE.lifecycle.permissionRecheckSeconds=15 \
+  --set agentenv.cloudIDE.access.allowSameOrigin=false,agentenv.cloudIDE.access.domain=ide.example.com \
+  --set agentenv.archive.enabled=true,agentenv.archive.bucket=test,agentenv.archive.existingSecret=archive \
+  --set agentenv.archive.endpoint=https://s3.example.com,agentenv.archive.maxBytes=134217728
+# Workspace history and companion Pods have independent switches.
+workspace_archive=(
+  --set global.componentsEnable.agentenv=true,agentenv.cloudIDE.archive.enabled=true
+  --set agentenv.archive.enabled=true,agentenv.archive.bucket=test,agentenv.archive.existingSecret=archive
+  --set agentenv.archive.endpoint=https://s3.example.com
+)
+render "$workdir/workspace-defaults.yaml" "${workspace_archive[@]}"
+render "$workdir/workspace-no-ide.yaml" "${workspace_archive[@]}" \
+  --set agentenv.cloudIDE.enabled=false,agentenv.cloudIDE.archive.prefix=history/ \
+  --set agentenv.cloudIDE.archive.maxRevisions=3,agentenv.cloudIDE.archive.aiPoolHoldMinutes=45 \
+  --set-string agentenv.cloudIDE.archive.maxBytes=10737418240
+for invalid in 'agentenv.archive=null' 'agentenv.cloudIDE.archive.prefix=agentenv/tasks/' \
+  'agentenv.cloudIDE.archive.maxBytes=0' 'agentenv.cloudIDE.archive.maxRevisions=-1' \
+  'agentenv.cloudIDE.archive.aiPoolHoldMinutes=0'; do
+  if helm template "$RELEASE" "$CHART" "${workspace_archive[@]}" --set "$invalid" >"$workdir/workspace-invalid.out" 2>&1 ||
+     ! grep -q 'agentenv.cloudIDE.archive' "$workdir/workspace-invalid.out"; then
+    echo "FAIL: workspace archive should reject $invalid" >&2
+    exit 1
+  fi
+done
+if helm template "$RELEASE" "$CHART" --set global.componentsEnable.agentenv=true \
+  --set agentenv.cloudIDE.lifecycle.permissionRecheckSeconds=61 >"$workdir/ide-recheck.out" 2>&1 ||
+  ! grep -q 'permissionRecheckSeconds' "$workdir/ide-recheck.out"; then
+  echo 'FAIL: Cloud IDE must reject permission checks longer than 60 seconds' >&2
+  exit 1
+fi
 if helm template "$RELEASE" "$CHART" -n kubecube-system --is-upgrade \
   --set-string global.componentsEnable.agentenv=true \
   --set 'agentenv.archive=null,agentenv.verification.enabled=true' >"$workdir/no-archive.out" 2>&1 ||
@@ -217,6 +286,7 @@ done
 helm package "$CHART" -d "$workdir" >/dev/null
 
 WORKDIR="$workdir" python3 - <<'PY'
+import json
 import os
 import sys
 import tarfile
@@ -750,7 +820,7 @@ for name in ('reused-values', 'false-features'):
     if dep:
         spec = dep['spec']['template']['spec']
         if {'AGENTENV_DELIVERY_REGISTRIES', 'AGENTENV_VERIFICATION_IMAGE', 'AGENTENV_WORK_IMAGE',
-                'AGENTENV_BROWSER_DRAFT_URL', 'ARTIFACT_SPOOL_DIR', 'S3_ENDPOINT'} & set(container_env(spec)):
+                'AGENTENV_BROWSER_DRAFT_URL', 'ARTIFACT_SPOOL_DIR', 'S3_ENDPOINT', 'AGENTENV_WORKSPACE_ARCHIVE_ENABLED'} & set(container_env(spec)):
             fail(name + ': an optional feature was enabled implicitly')
         if {'delivery-registry', 'archive-spool', 'archive-ca'} & {v['name'] for v in spec.get('volumes', [])}:
             fail(name + ': optional feature volume present')
@@ -758,6 +828,109 @@ for name in ('reused-values', 'false-features'):
         location = config['data']['nginx.conf'].partition('location ^~ /api/v1/agentenv/ {')[2].partition('}')[0]
         if 'client_max_body_size 16m;' not in location or 'proxy_request_buffering off;' in location:
             fail(name + ': changed the upload limit without enabling the archive')
+
+
+def check_ide(docs, name, enabled, expected, limit='16m'):
+    env = container_env(deployment(docs)['spec']['template']['spec'])
+    values = {key: entry.get('value') for key, entry in env.items()}
+    expected['AGENTENV_CLOUD_IDE_ENABLED'] = str(enabled).lower()
+    for key, value in expected.items():
+        if values.get(key) != value:
+            fail(f'{name}: expected {key}={value!r}, got {values.get(key)!r}')
+    nginx = objects(docs, 'ConfigMap', 'nginx-config')[0]['data']['nginx.conf']
+    api, _, proxy = nginx.partition('location ~ ^/api/v1/agentenv/v1/environments/[^/]+/ide/vscode/proxy')
+    if not enabled:
+        if 'IDE_VSCODE_IMAGE' in env or proxy:
+            fail(name + ': disabled IDE retained its image or proxy')
+        return
+    proxy = proxy.partition('}')[0]
+    if not all(directive in proxy for directive in ('client_max_body_size 100m;', 'proxy_send_timeout 3600s;',
+            'proxy_request_buffering off;', 'proxy_pass $agentenv_upstream$request_uri;')):
+        fail(name + ': missing IDE streaming proxy directives')
+    api = api.partition('location ^~ /api/v1/agentenv/ {')[2]
+    if not all(directive in api for directive in (f'client_max_body_size {limit};', 'proxy_read_timeout 3600s;',
+            'proxy_set_header Upgrade $http_upgrade;', 'proxy_set_header Connection $connection_upgrade;')):
+        fail(name + ': incorrect AgentEnv upload limit or WebSocket headers')
+    return values
+
+
+for name in ('reused-values', 'false-features', 'ide-provider-off', 'ide-custom', 'local'):
+    nginx = objects(load(name + '.yaml'), 'ConfigMap', 'nginx-config')[0]['data']['nginx.conf']
+    if '$ide_upstream' in nginx or 'server_name *.ide.example.com' in nginx:
+        fail(name + ': unexpected dedicated IDE host')
+domain_docs = load('ide-domain.yaml')
+check_ide(domain_docs, 'ide-domain', True, {'AGENTENV_CLOUD_IDE_DOMAIN': 'ide.example.com'})
+nginx = objects(domain_docs, 'ConfigMap', 'nginx-config')[0]['data']['nginx.conf']
+servers = nginx.split('server_name *.ide.example.com;')
+if len(servers) != 3 or 'return 404;' not in servers[1] or 'access_log off;' not in servers[1]:
+    fail('ide-domain: missing plaintext rejection')
+if not all(directive in servers[2] for directive in (
+        'access_log off;', 'proxy_pass $ide_upstream$request_uri;', 'proxy_set_header Authorization "";',
+        'proxy_set_header Cookie "agentenv_ide_session=$cookie_agentenv_ide_session";',
+        'proxy_set_header X-Forwarded-Proto $scheme;', 'proxy_set_header Upgrade $http_upgrade;',
+        'proxy_read_timeout 3600s;', 'proxy_request_buffering off;')):
+    fail('ide-domain: missing dedicated HTTPS proxy directives')
+
+for name in ('reused-values', 'false-features', 'ide-provider-off'):
+    check_ide(load(name + '.yaml'), name, False, {
+        'AGENTENV_WORKSPACE_PVC_ENABLED': 'true',
+        'AGENTENV_WORKSPACE_STORAGE_CLASS': 'global-sc' if name == 'ide-provider-off' else '',
+    })
+for kind in ('Service', 'Secret', 'NetworkPolicy'):
+    if len(objects(local, kind, 'agentenv-assistant')) != 1:
+        fail(f'local: missing assistant {kind}')
+    if objects(load('false-features.yaml'), kind, 'agentenv-assistant'):
+        fail(f'upgrade: would adopt externally managed assistant {kind}')
+ide_defaults = check_ide(local, 'local', True, {
+    'AGENTENV_WORKSPACE_DEFAULT_SIZE': '10Gi',
+    'AGENTENV_CLOUD_IDE_DEFAULT_PROFILE': 'standard',
+    'AGENTENV_CLOUD_IDE_IDLE_TIMEOUT_MINUTES': '60',
+    'AGENTENV_CLOUD_IDE_PERMISSION_RECHECK_SECONDS': '60',
+    'AGENTENV_CLOUD_IDE_ALLOW_SAME_ORIGIN': 'true',
+})
+if not ide_defaults.get('IDE_VSCODE_IMAGE', '').startswith('docker-hub.gitee.work/gitee-test/agentenv-ide-vscode:'):
+    fail('local: missing hub-qualified IDE image')
+ide_custom = check_ide(load('ide-custom.yaml'), 'ide-custom', True, {
+    'IDE_VSCODE_IMAGE': 'registry.example.com/tools/ide:test',
+    'AGENTENV_WORKSPACE_PVC_ENABLED': 'false',
+    'AGENTENV_WORKSPACE_STORAGE_CLASS': 'custom-sc',
+    'AGENTENV_WORKSPACE_DEFAULT_SIZE': '20Gi',
+    'AGENTENV_CLOUD_IDE_DEFAULT_PROFILE': 'light',
+    'AGENTENV_CLOUD_IDE_IDLE_TIMEOUT_MINUTES': '30',
+    'AGENTENV_CLOUD_IDE_PERMISSION_RECHECK_SECONDS': '15',
+    'AGENTENV_CLOUD_IDE_ALLOW_SAME_ORIGIN': 'false',
+    'AGENTENV_CLOUD_IDE_DOMAIN': 'ide.example.com',
+}, limit='134217728')
+if json.loads(ide_custom['AGENTENV_CLOUD_IDE_RESOURCE_PROFILES'])['light']['requests']['memory'] != '384Mi':
+    fail('ide-custom: profile override was lost')
+
+if any('AGENTENV_WORKSPACE_ARCHIVE_ENABLED' in values for values in (ide_defaults, ide_custom)):
+    fail('task archive or IDE enabled workspace snapshots implicitly')
+for name, enabled, prefix, versions, size, minutes in (
+        ('workspace-defaults', True, 'workspaces/', '5', '5368709120', '120'),
+        ('workspace-no-ide', False, 'history/', '3', '10737418240', '45')):
+    docs = load(name + '.yaml')
+    check_ide(docs, name, enabled, {
+        'AGENTENV_WORKSPACE_ARCHIVE_ENABLED': 'true',
+        'AGENTENV_WORKSPACE_ARCHIVE_PREFIX': prefix,
+        'AGENTENV_WORKSPACE_ARCHIVE_MAX_REVISIONS': versions,
+        'AGENTENV_WORKSPACE_ARCHIVE_MAX_BYTES': size,
+        'AGENTENV_WORKSPACE_ARCHIVE_AI_POOL_HOLD_MINUTES': minutes,
+        'S3_PREFIX': 'agentenv/',
+        'ARTIFACT_MAX_BYTES': '67108864',
+    }, limit='67108864')
+    archive_env = container_env(deployment(docs)['spec']['template']['spec'])
+    for key, field in (('AWS_ACCESS_KEY_ID', 'accessKey'), ('AWS_SECRET_ACCESS_KEY', 'secretKey')):
+        if archive_env[key].get('valueFrom', {}).get('secretKeyRef') != {'name': 'archive', 'key': field}:
+            fail(f'{name}: missing control-plane archive Secret reference for {key}')
+    for doc in docs:
+        spec = doc.get('spec', {}).get('template', {}).get('spec', {})
+        for container in spec.get('initContainers', []) + spec.get('containers', []):
+            if doc['metadata']['name'] == 'agentenv' and container['name'] == 'agentenv':
+                continue
+            for item in container.get('env', []):
+                if item.get('valueFrom', {}).get('secretKeyRef', {}).get('name') == 'archive':
+                    fail(name + ': another container references the archive Secret')
 
 legacy = load('legacy.yaml')
 if objects(legacy, 'ServiceAccount', 'agentenv-orchestrator') or objects(legacy, 'Role', 'agentenv-orchestrator'):
@@ -800,6 +973,23 @@ if objects(disabled, 'Deployment', 'agentenv') or objects(disabled, 'ServiceAcco
 # not trigger the strict local-mode validation.
 managed_default = load('managed-default.yaml')
 managed_ai = load('managed-ai.yaml')
+reviews = load('task-reviews.yaml')
+for docs in (local, managed_ai, managed_default):
+    if objects(docs, name='agentenv-task-review') or 'AGENTENV_TASK_REVIEW_NAMESPACES' in container_env(deployment(docs)['spec']['template']['spec']):
+        fail('task review must not change default permissions')
+expected = {'mesh-runtime': {'ServiceAccount', 'User'}, 'shared-only': {'User'}, 'project-b': {'ServiceAccount'}}
+review_env = container_env(deployment(reviews)['spec']['template']['spec'])
+if review_env.get('AGENTENV_TASK_REVIEW_NAMESPACES', {}).get('value') != ','.join(expected):
+    fail('task review sources must survive IDE shutdown')
+if len(objects(reviews, name='agentenv-task-review')) != 2 * len(expected):
+    fail('expected one task review Role and RoleBinding per source')
+for ns, kinds in expected.items():
+    roles = objects(reviews, 'Role', 'agentenv-task-review', ns)
+    bindings = objects(reviews, 'RoleBinding', 'agentenv-task-review', ns)
+    if len(roles) != 1 or roles[0]['rules'] != [{'apiGroups': ['authorization.k8s.io'], 'resources': ['localsubjectaccessreviews'], 'verbs': ['create']}]:
+        fail('task review Role must only allow source namespace reviews in ' + ns)
+    if len(bindings) != 1 or {s['kind'] for s in bindings[0]['subjects']} != kinds or bindings[0]['roleRef']['name'] != 'agentenv-task-review':
+        fail('unexpected task review binding in ' + ns)
 check_no_local(managed_default, 'managed-default')
 check_managed_identity_preserved(managed_default, 'managed-default')
 check_local_mode(managed_ai, 'managed-ai', {}, managed_ai=True)

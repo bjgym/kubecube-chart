@@ -4,17 +4,18 @@
 # dependency images and preserves monitoring, logging, and the access mode.
 global:
   images:
-    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.3.35-helm.b0df2f1-amd64@sha256:8f5bfc8d0c1fd577267a1778e5cb3dc5b3a1739387ce2e19f4826ab4a363fc7c
-    kubecube: docker-hub.gitee.work/gitee-test/cube:v1.8.16-helm.2862415f-amd64@sha256:55c101f98217474f0f150b69e894741533e8b1f6b6c5c5d77d94712a9421df13
-    warden: docker-hub.gitee.work/gitee-test/warden:v1.8.3@sha256:b2a2d71472009cf8a3d66a57785c4486526dc517b92982154325569e44c4542b
+    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.3.44@sha256:520846c465314dcf4e42e3cd859389bc7f6f05ed48350966ffb4b209118952a5
+    kubecube: docker-hub.gitee.work/gitee-test/cube:v1.8.29-amd64@sha256:3d1709e5851699f8f6441100b970c8c87b7444bcd94897c7d89b49ce57bbc640
+    warden: docker-hub.gitee.work/gitee-test/warden:v1.8.4@sha256:df75c67b4e07637fe77688f46cc2355b38ec4244f1f64224b69970ba793b1818
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
     audit: docker-hub.gitee.work/gitee-test/audit:v1.2.1@sha256:871af4d5e5aab6187d71d568dbf046a105c79f410d6b919942d30c1725963d4c
     webconsole: docker-hub.gitee.work/gitee-test/webconsole:v1.3.1@sha256:465c87bf46947b072e5d688fc5d5a27893b66c0596c823e4c36c2f4721e51b6d
     cloudshell: docker-hub.gitee.work/gitee-test/cloudshell:v1.2.7@sha256:a54351cecb4673281746bc0f8d1f0a9d505122a4083ff73e84c172856c36862f
     netmgmt: docker-hub.gitee.work/gitee-test/netmgmt:v0.1.2@sha256:9d7dbf0e9c5cf43ecca57fddf088e409a49f0b435882ab445730e67900d5593f
-    mcp: docker-hub.gitee.work/gitee-test/mcp:v0.1.7-amd64@sha256:ffce570059e102a94be40c9234902ab9782619f3f82d99e534f0f02a0a1d6bc8
-    agentenv: docker-hub.gitee.work/gitee-test/agentenv:v0.1.26@sha256:1d3faa8159207de4f0189667e12f1bcbb91b39166a8f1cbc3b0c912b01466dae
+    mcp: docker-hub.gitee.work/gitee-test/mcp:v0.1.14-amd64@sha256:a0c0b36d81e2e28791f7771f15110f2456110daa0a3c1e0d90c9cdbdd3f04cc4
+    agentenv: docker-hub.gitee.work/gitee-test/agentenv:v0.1.29@sha256:5a59eac2fb930034bf4f08861797349dbb2360423b4775ce7a6ce30f94dfe986
+    agentenvIdeVscode: docker-hub.gitee.work/gitee-test/agentenv-ide-vscode:v0.1.4@sha256:d0e5cee2c775a50ce87156f06ebc1ba87262984250ea50546e18bd6eb9c2f6e6
     envd: docker-hub.gitee.work/gitee-test/agentenv-envd:v0.1.10@sha256:b204cbfeed53931e8fd0c5caa980771c1850c67757fb0f09ca97b422646cbb4e
     agentenvBrowser: docker-hub.gitee.work/gitee-test/agentenv-browser:v0.1.1@sha256:d362449cb14ab06d360da6608323add06db10aaa8120d03191afe18e5d667349
     agentenvRuntimeUbuntu: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.8@sha256:883b7421a0139c9eff7ef5073217371248a037eb6a9ffad2ddc85046feed6595
@@ -57,9 +58,54 @@ cloudshell:
 agentenv:
   image: ""
   envdImage: ""
+  ideVscodeImage: ""
+  # All three assistant resources on Cube predate Helm ownership.
+  assistantExistingResources: true
+  cloudIDE:
+    enabled: true
+    providers:
+      vscode:
+        enabled: true
+        openVSXGalleryURL: "https://open-vsx.org/vscode/gallery"
+        openVSXItemURL: "https://open-vsx.org/vscode/item"
+    # Managed workspaces remain available when the companion IDE is disabled.
+    workspace:
+      pvcEnabled: true
+      defaultSize: "10Gi"
+      # Empty inherits global.storageClass, then the cluster default.
+      storageClassName: ""
+    resources:
+      defaultProfile: "standard"
+      profiles:
+        light:
+          requests: { cpu: "100m", memory: "256Mi" }
+          limits: { cpu: "1", memory: "1536Mi" }
+        standard:
+          requests: { cpu: "250m", memory: "512Mi" }
+          limits: { cpu: "2", memory: "3Gi" }
+        enhanced:
+          requests: { cpu: "500m", memory: "1Gi" }
+          limits: { cpu: "3", memory: "4Gi" }
+    lifecycle:
+      idleTimeoutMinutes: 60
+      # Open WebSocket sessions must recheck access at least once per minute.
+      permissionRecheckSeconds: 60
+    access:
+      allowSameOrigin: true
+      # Optional independent domain, e.g. ide.example.com.
+      domain: ""
+    # Reserved for workspace snapshots and node image prewarming.
+    archive:
+      enabled: false
+      prefix: "workspaces/"
+      maxRevisions: 5
+      maxBytes: 5368709120
+      aiPoolHoldMinutes: 120
+    prewarm:
+      enabled: false
   browserImage: ""
   # Keep the tool exporter aligned with the released AgentEnv and Ubuntu runtime images.
-  toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:v0.1.26@sha256:1d3faa8159207de4f0189667e12f1bcbb91b39166a8f1cbc3b0c912b01466dae
+  toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:v0.1.29@sha256:5a59eac2fb930034bf4f08861797349dbb2360423b4775ce7a6ce30f94dfe986
   toolsRuntimeImage: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.8@sha256:883b7421a0139c9eff7ef5073217371248a037eb6a9ffad2ddc85046feed6595
   local:
     aiPoolWithManagedIdentity: true

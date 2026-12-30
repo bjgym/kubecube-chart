@@ -1,12 +1,13 @@
 docker-hub.gitee.work/gitee-test/audit:v1.2.1
 docker-hub.gitee.work/gitee-test/cloudshell:v1.2.7
 docker-hub.gitee.work/gitee-test/webconsole:v1.3.1
-docker-hub.gitee.work/gitee-test/frontend:v1.3.35-helm.b0df2f1-amd64
+docker-hub.gitee.work/gitee-test/frontend:v1.3.44
 docker-hub.gitee.work/gitee-test/netmgmt:v0.1.3
-docker-hub.gitee.work/gitee-test/mcp:v0.1.7-amd64
-docker-hub.gitee.work/gitee-test/agentenv:v0.1.26
+docker-hub.gitee.work/gitee-test/mcp:v0.1.14-amd64
+docker-hub.gitee.work/gitee-test/agentenv:v0.1.29
 docker-hub.gitee.work/gitee-test/agentenv-envd:v0.1.10
 docker-hub.gitee.work/gitee-test/agentenv-browser:v0.1.1
+docker-hub.gitee.work/gitee-test/agentenv-ide-vscode:v0.1.4
 docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.8
 docker-hub.gitee.work/gitee-test/agentenv-runtime-work:v0.1.3
 docker-hub.gitee.work/gitee-test/postgres:16-alpine
@@ -15,8 +16,8 @@ docker-hub.gitee.work/gitee-test/alpine:3.20
 docker-hub.gitee.work/gitee-test/executor:v1.23.2-debug
 docker-hub.gitee.work/gitee-test/socat:latest
 docker-hub.gitee.work/gitee-test/coredns:v1.11.1
-docker-hub.gitee.work/gitee-test/cube:v1.8.16-helm.2862415f-amd64
-docker-hub.gitee.work/gitee-test/warden:v1.8.3
+docker-hub.gitee.work/gitee-test/cube:v1.8.29-amd64
+docker-hub.gitee.work/gitee-test/warden:v1.8.4
 docker-hub.gitee.work/gitee-test/warden-init:v1.8.2
 docker-hub.gitee.work/gitee-test/warden-dependence:v1.2.0
 docker.io/kubecube/alertmanager:v0.21.0

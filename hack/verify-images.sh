@@ -146,6 +146,7 @@ done < "${list}"
 
 status=0
 resolved=()
+build_targets=()
 while IFS= read -r entry; do
   case "${entry}" in
     ""|\#*) continue ;;
@@ -153,7 +154,11 @@ while IFS= read -r entry; do
   key="${entry%%:*}"
   value="${entry#*: }"
   # A full-reference override on the component supersedes global.hub/global.images.
-  override="$(read_block_key "${values}" "${key}" image || true)"
+  if [ "${key}" = agentenvIdeVscode ]; then
+    override="$(read_block_key "${values}" agentenv ideVscodeImage || true)"
+  else
+    override="$(read_block_key "${values}" "${key}" image || true)"
+  fi
   if [ -n "${override}" ]; then
     ref="${override}"
   elif [[ "${value}" == */* ]]; then
@@ -162,6 +167,12 @@ while IFS= read -r entry; do
     ref="${registry}/${project}/${value}"
   fi
   resolved+=("${ref}")
+  # The optional Work runtime and external monitoring hook image are pre-pulled
+  # but are not part of the default Gitee build.
+  case "${key}" in
+    agentenvRuntimeWork|kubectlTools) ;;
+    *) build_targets+=("${ref}") ;;
+  esac
 
   found=0
   for candidate in "${listed[@]}"; do
@@ -188,17 +199,22 @@ echo "verify-images: ${#resolved[@]} image(s) declared in global.images are pres
 # chart can still verify its own pre-pull list without the workspace docs.
 manifest="${chart_dir}/../doc/mesh-image-build-manifest-zh_CN.md"
 if [ -f "${manifest}" ]; then
-  printf '%s\n' "${resolved[@]}" | awk -F '|' '
+  printf '%s\n' "${build_targets[@]}" | awk -F '|' '
     NR == FNR { images[$0] = 1; next }
     $2 ~ /^ *[0-9]+ *$/ {
       gsub(/[ `]/, "", $5)
       count++
       if (!($5 in images)) {
-        print "MISSING  build target " $5 " is absent from global.images" > "/dev/stderr"
+        print "UNEXPECTED  unknown or duplicate manifest target " $5 > "/dev/stderr"
         missing++
       }
+      delete images[$5]
     }
     END {
+      for (image in images) {
+        print "MISSING  build target " image " is absent from the manifest" > "/dev/stderr"
+        missing++
+      }
       if (!count || missing) exit 1
       print "verify-images: " count " manifest targets match global.images"
     }

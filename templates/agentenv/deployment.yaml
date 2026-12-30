@@ -3,6 +3,10 @@
 {{- $registrySecret := (default dict .Values.agentenv.delivery).registrySecret -}}
 {{- $verification := default dict .Values.agentenv.verification -}}
 {{- $work := default dict .Values.agentenv.work -}}
+{{- $ide := default dict .Values.agentenv.cloudIDE -}}
+{{- $ideEnabled := include "kubecube.agentenvCloudIDEEnabled" . -}}
+{{- $workspace := default dict $ide.workspace -}}
+{{- $history := default dict $ide.archive -}}
 {{- $archive := default dict .Values.agentenv.archive -}}
 {{- $archiveEnabled := eq (include "kubecube.valueEnabled" $archive.enabled) "true" -}}
 {{- $secretName := include "kubecube.agentenvSecretName" . -}}
@@ -96,6 +100,31 @@ spec:
               value: {{ join "," ($work.draftURLs | default list) | quote }}
             - name: AGENTENV_WORK_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" (required "global.images.agentenvRuntimeWork is required" .Values.global.images.agentenvRuntimeWork) "override" "" "root" .) | quote }}
+            {{- end }}
+            {{- if eq (include "kubecube.valueEnabled" $history.enabled) "true" }}
+            {{- if not $archiveEnabled }}{{ fail "agentenv.cloudIDE.archive requires agentenv.archive.enabled" }}{{ end }}
+            {{- $prefix := default "workspaces/" $history.prefix }}
+            {{- $workspaceRoot := printf "%s/" (trimSuffix "/" $prefix) }}
+            {{- $taskRoot := printf "%s/" (default "tasks" (trimAll "/" (default "" $archive.prefix))) }}
+            {{- if or (hasPrefix $taskRoot $workspaceRoot) (hasPrefix $workspaceRoot $taskRoot) }}
+            {{- fail "agentenv.cloudIDE.archive.prefix must be separate from the task archive prefix" }}
+            {{- end }}
+            {{- $versions := dig "maxRevisions" 5 $history | int64 }}
+            {{- $bytes := dig "maxBytes" 5368709120 $history | int64 }}
+            {{- $hold := dig "aiPoolHoldMinutes" 120 $history | int64 }}
+            {{- if or (lt $versions 1) (lt $bytes 1) (lt $hold 1) (gt $hold 120) }}
+            {{- fail "agentenv.cloudIDE.archive requires positive maxRevisions and maxBytes, and aiPoolHoldMinutes between 1 and 120" }}
+            {{- end }}
+            - name: AGENTENV_WORKSPACE_ARCHIVE_ENABLED
+              value: "true"
+            - name: AGENTENV_WORKSPACE_ARCHIVE_PREFIX
+              value: {{ $prefix | quote }}
+            - name: AGENTENV_WORKSPACE_ARCHIVE_MAX_REVISIONS
+              value: {{ $versions | quote }}
+            - name: AGENTENV_WORKSPACE_ARCHIVE_MAX_BYTES
+              value: {{ $bytes | quote }}
+            - name: AGENTENV_WORKSPACE_ARCHIVE_AI_POOL_HOLD_MINUTES
+              value: {{ $hold | quote }}
             {{- end }}
             {{- with $archive }}
             {{- if $archiveEnabled }}
@@ -204,36 +233,52 @@ spec:
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.envd "override" .Values.agentenv.envdImage "root" .) | quote }}
             - name: BROWSER_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvBrowser "override" .Values.agentenv.browserImage "root" .) | quote }}
-            {{- $ide := default dict .Values.agentenv.cloudIDE }}
-            {{- if and $ide.workspace $ide.providers $ide.providers.vscode $ide.resources $ide.lifecycle $ide.access }}
             - name: AGENTENV_WORKSPACE_PVC_ENABLED
-              value: {{ $ide.workspace.pvcEnabled | quote }}
+              value: {{ include "kubecube.valueEnabled" (dig "pvcEnabled" true $workspace) | quote }}
             - name: AGENTENV_WORKSPACE_DEFAULT_SIZE
-              value: {{ $ide.workspace.defaultSize | quote }}
+              value: {{ default "10Gi" $workspace.defaultSize | quote }}
             - name: AGENTENV_WORKSPACE_STORAGE_CLASS
-              value: {{ $ide.workspace.storageClassName | quote }}
+              value: {{ coalesce $workspace.storageClassName .Values.global.storageClass | default "" | quote }}
             - name: AGENTENV_CLOUD_IDE_ENABLED
-              value: {{ $ide.enabled | quote }}
+              value: {{ $ideEnabled | quote }}
+            {{- with (default dict $ide.lifecycle).taskReviewNamespaces }}
+            - name: AGENTENV_TASK_REVIEW_NAMESPACES
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- if eq $ideEnabled "true" }}
+            {{- $vscode := default dict (default dict $ide.providers).vscode }}
+            {{- $resources := default dict $ide.resources }}
+            {{- $lifecycle := default dict $ide.lifecycle }}
+            {{- $access := default dict $ide.access }}
+            {{- $recheck := dig "permissionRecheckSeconds" 60 $lifecycle | toString }}
+            {{- if not (regexMatch "^([1-9]|[1-5][0-9]|60)$" $recheck) }}
+            {{- fail "agentenv.cloudIDE.lifecycle.permissionRecheckSeconds must be between 1 and 60" }}
+            {{- end }}
+            {{- if not (or .Values.global.images.agentenvIdeVscode .Values.agentenv.ideVscodeImage) }}
+            {{- fail "Cloud IDE requires global.images.agentenvIdeVscode or agentenv.ideVscodeImage" }}
+            {{- end }}
             - name: IDE_VSCODE_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvIdeVscode "override" .Values.agentenv.ideVscodeImage "root" .) | quote }}
             - name: AGENTENV_CLOUD_IDE_DEFAULT_PROVIDER
               value: "vscode"
             - name: AGENTENV_CLOUD_IDE_VSCODE_GALLERY_URL
-              value: {{ $ide.providers.vscode.openVSXGalleryURL | quote }}
+              value: {{ dig "openVSXGalleryURL" "https://open-vsx.org/vscode/gallery" $vscode | quote }}
             - name: AGENTENV_CLOUD_IDE_VSCODE_ITEM_URL
-              value: {{ $ide.providers.vscode.openVSXItemURL | quote }}
+              value: {{ dig "openVSXItemURL" "https://open-vsx.org/vscode/item" $vscode | quote }}
             - name: AGENTENV_CLOUD_IDE_DEFAULT_PROFILE
-              value: {{ $ide.resources.defaultProfile | quote }}
+              value: {{ default "standard" $resources.defaultProfile | quote }}
+            {{- with $resources.profiles }}
             - name: AGENTENV_CLOUD_IDE_RESOURCE_PROFILES
-              value: {{ $ide.resources.profiles | toJson | quote }}
+              value: {{ . | toJson | quote }}
+            {{- end }}
             - name: AGENTENV_CLOUD_IDE_IDLE_TIMEOUT_MINUTES
-              value: {{ $ide.lifecycle.idleTimeoutMinutes | quote }}
+              value: {{ default 60 $lifecycle.idleTimeoutMinutes | quote }}
             - name: AGENTENV_CLOUD_IDE_PERMISSION_RECHECK_SECONDS
-              value: {{ $ide.lifecycle.permissionRecheckSeconds | quote }}
+              value: {{ $recheck | quote }}
             - name: AGENTENV_CLOUD_IDE_ALLOW_SAME_ORIGIN
-              value: {{ $ide.access.allowSameOrigin | quote }}
+              value: {{ include "kubecube.valueEnabled" (dig "allowSameOrigin" true $access) | quote }}
             - name: AGENTENV_CLOUD_IDE_DOMAIN
-              value: {{ $ide.access.domain | quote }}
+              value: {{ include "kubecube.agentenvIDEDomain" . | quote }}
             {{- end }}
             - name: GIT_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.agentenvGit "override" .Values.agentenv.gitImage "root" .) | quote }}

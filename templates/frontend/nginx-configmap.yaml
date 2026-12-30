@@ -233,16 +233,27 @@ location ^~ /api/v1/agentenv/mise/v1/ {
     {{- end }}
 }
 {{- end }}
-{{- $cloudIDEEnabled := eq (include "kubecube.valueEnabled" (default dict .Values.agentenv.cloudIDE).enabled) "true" }}
-{{- if $cloudIDEEnabled }}
+{{- if and .Values.agentenv.publicBaseURL (eq (include "kubecube.agentenvCloudIDEEnabled" .) "true") }}
+# IDE bridges in member clusters use the Pod gateway, never the console API.
+location ^~ /api/v1/agentenv/ide-api/v1/ {
+    resolver kube-dns.kube-system.svc.cluster.local. valid=10s ipv6=off;
+    set $agentenv_ide_gateway http://agentenv.{{ template "kubecube.namespace" . }}.svc.cluster.local.:{{ .Values.agentenv.gatewayPort | default 8081 | int }};
+    proxy_pass $agentenv_ide_gateway$request_uri;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Cookie "";
+    proxy_hide_header Set-Cookie;
+    client_max_body_size 1m;
+    proxy_buffering off;
+    proxy_read_timeout 3600s;
+    access_log off;
+}
+{{- end }}
 # A nested location does not inherit its parent's set or proxy_pass.
 set $agentenv_upstream http://agentenv.{{ template "kubecube.namespace" . }}.svc.cluster.local.:8080;
-{{- end }}
 location ^~ /api/v1/agentenv/ {
     resolver kube-dns.kube-system.svc.cluster.local. valid=10s ipv6=off;
-    {{- if not $cloudIDEEnabled }}
-    set $agentenv_upstream http://agentenv.{{ template "kubecube.namespace" . }}.svc.cluster.local.:8080;
-    {{- end }}
     proxy_pass $agentenv_upstream$request_uri;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
@@ -263,7 +274,15 @@ location ^~ /api/v1/agentenv/ {
     {{- if .Values.frontend.tls.enabled }}
     proxy_cookie_flags Authorization secure;
     {{- end }}
-    {{- if $cloudIDEEnabled }}
+    {{- if eq (include "kubecube.agentenvCloudIDEEnabled" .) "true" }}
+    {{- if eq (include "kubecube.agentenvToolSourceEnabled" .) "true" }}
+    location ^~ /api/v1/agentenv/v1/tool-source/ide-presets/ {
+        proxy_pass $agentenv_upstream$request_uri;
+        client_max_body_size 512m;
+        proxy_request_buffering off;
+        proxy_send_timeout 900s;
+    }
+    {{- end }}
     # Keep the larger upload limit local to the IDE streaming proxy.
     location ~ ^/api/v1/agentenv/v1/environments/[^/]+/ide/vscode/proxy(/|$) {
         proxy_pass $agentenv_upstream$request_uri;
@@ -282,6 +301,7 @@ location / {
 }
 {{- end }}
 {{- if eq (include "kubecube.valueEnabled" .Values.global.componentsEnable.frontend) "true" }}
+{{- $ideDomain := include "kubecube.agentenvIDEDomain" . -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -388,6 +408,46 @@ data:
 
             {{- include "kubecube.frontend.locations" . | nindent 12 }}
         }
+        {{- if $ideDomain }}
+
+        # Never log ticket queries or redirect a plaintext exchange.
+        server {
+            listen 80;
+            listen [::]:80;
+            server_name *.{{ $ideDomain }};
+            access_log off;
+            error_log /dev/null;
+            return 404;
+        }
+        server {
+            listen 443 ssl;
+            listen [::]:443 ssl;
+            server_name *.{{ $ideDomain }};
+            ssl_certificate /etc/nginx/tls/tls.crt;
+            ssl_certificate_key /etc/nginx/tls/tls.key;
+            ssl_protocols TLSv1.2 TLSv1.3;
+            access_log off;
+            error_log /dev/null;
+
+            location / {
+                resolver kube-dns.kube-system.svc.cluster.local. valid=10s ipv6=off;
+                set $ide_upstream http://agentenv.{{ template "kubecube.namespace" . }}.svc.cluster.local.:8080;
+                proxy_pass $ide_upstream$request_uri;
+                proxy_http_version 1.1;
+                proxy_set_header Host $http_host;
+                proxy_set_header X-Forwarded-Proto $scheme;
+                proxy_set_header Authorization "";
+                proxy_set_header Cookie "agentenv_ide_session=$cookie_agentenv_ide_session";
+                proxy_set_header Upgrade $http_upgrade;
+                proxy_set_header Connection $connection_upgrade;
+                client_max_body_size 100m;
+                proxy_buffering off;
+                proxy_request_buffering off;
+                proxy_send_timeout 3600s;
+                proxy_read_timeout 3600s;
+            }
+        }
+        {{- end }}
         {{- end }}
     }
 ---

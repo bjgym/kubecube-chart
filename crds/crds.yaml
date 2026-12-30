@@ -2555,6 +2555,14 @@ spec:
               only: permission requests and modification requests keep their own independently
               fixed baselines, so changing this policy never moves their thresholds.'
             properties:
+              finalApprovers:
+                additionalProperties:
+                  items:
+                    type: string
+                  type: array
+                description: FinalApprovers lists the eligible sandbox reviewers per
+                  destination.
+                type: object
               requiredApprovers:
                 additionalProperties:
                   type: integer
@@ -2783,6 +2791,10 @@ spec:
                               - update
                               - delete
                               type: string
+                            resourceVersion:
+                              description: ResourceVersion pins the destination at
+                                proposal time.
+                              type: string
                             uid:
                               description: UID is the current object identity for
                                 an update or delete. It is empty for a create.
@@ -2820,6 +2832,10 @@ spec:
                               - update
                               - delete
                               type: string
+                            resourceVersion:
+                              description: ResourceVersion pins the destination at
+                                proposal time.
+                              type: string
                             uid:
                               description: UID is the current object identity for
                                 an update or delete. It is empty for a create.
@@ -2856,6 +2872,10 @@ spec:
                               - create
                               - update
                               - delete
+                              type: string
+                            resourceVersion:
+                              description: ResourceVersion pins the destination at
+                                proposal time.
                               type: string
                             uid:
                               description: UID is the current object identity for
@@ -2898,6 +2918,10 @@ spec:
                               - update
                               - delete
                               type: string
+                            resourceVersion:
+                              description: ResourceVersion pins the destination at
+                                proposal time.
+                              type: string
                             uid:
                               description: UID is the current object identity for
                                 an update or delete. It is empty for a create.
@@ -2933,6 +2957,10 @@ spec:
                               - create
                               - update
                               - delete
+                              type: string
+                            resourceVersion:
+                              description: ResourceVersion pins the destination at
+                                proposal time.
                               type: string
                             uid:
                               description: UID is the current object identity for
@@ -3030,6 +3058,10 @@ spec:
                               - create
                               - update
                               - delete
+                              type: string
+                            resourceVersion:
+                              description: ResourceVersion pins the destination at
+                                proposal time.
                               type: string
                             uid:
                               description: UID is the current object identity for
@@ -3196,6 +3228,10 @@ spec:
                       - update
                       - delete
                       type: string
+                    resourceVersion:
+                      description: ResourceVersion pins the destination at proposal
+                        time.
+                      type: string
                     uid:
                       description: UID is the current object identity for an update
                         or delete. It is empty for a create.
@@ -3248,6 +3284,12 @@ spec:
                     - staging
                     - dev
                     type: string
+                  finalApprovers:
+                    description: FinalApprovers freezes the eligible sandbox reviewers
+                      at submission.
+                    items:
+                      type: string
+                    type: array
                   kind:
                     description: Kind is ChangeRequest, ModificationRequest or PermissionRequest.
                     enum:
@@ -4154,6 +4196,12 @@ spec:
                     - staging
                     - dev
                     type: string
+                  finalApprovers:
+                    description: FinalApprovers freezes the eligible sandbox reviewers
+                      at submission.
+                    items:
+                      type: string
+                    type: array
                   kind:
                     description: Kind is ChangeRequest, ModificationRequest or PermissionRequest.
                     enum:
@@ -5010,6 +5058,12 @@ spec:
                     - staging
                     - dev
                     type: string
+                  finalApprovers:
+                    description: FinalApprovers freezes the eligible sandbox reviewers
+                      at submission.
+                    items:
+                      type: string
+                    type: array
                   kind:
                     description: Kind is ChangeRequest, ModificationRequest or PermissionRequest.
                     enum:

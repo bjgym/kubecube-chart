@@ -1,5 +1,70 @@
 Charts 1.1.103 and 1.1.104 are independent acceptance versions. Their fixes were independently verified and do not include the workspace Helm changes.
 
+# Chart 1.1.122
+
+- Pin `frontend:v1.3.44@sha256:520846c465314dcf4e42e3cd859389bc7f6f05ed48350966ffb4b209118952a5` for AMD64 and ARM64. Restore the Cloud IDE console alongside the 1.1.120 Helm permission changes. Keep the Cube v1.8.29, MCP v0.1.14 and AgentEnv v0.1.29 pins.
+- Check the active console script after upgrading with the Cube overlay. Run `python3 -B kubecube-chart/hack/cube/verify_cloud_ide.py` from the workspace root with the reviewed kubeconfig and `EXPECTED_CUBE_CONTEXT`.
+
+# Chart 1.1.121
+
+- Pin Cube v1.8.29 for Helm partial resource authorization.
+
+# Chart 1.1.120
+
+- Pin Cube v1.8.28, MCP v0.1.14 and frontend v1.3.43-amd64 for session-based Helm approval.
+
+# Chart 1.1.119
+
+- Separate session approvals from changes verified in the sandbox. Update Cube to v1.8.27, MCP to v0.1.13 and the console to v1.3.42-amd64.
+
+# Chart 1.1.118
+
+- Restore the AgentEnv Cloud IDE workspace settings and VS Code image pin for Cube. Keep the dedicated domain optional and preserve the existing assistant resources.
+- Pin `frontend:v1.3.41@sha256:4a51fb48436b099efb1b5e7be27e9e8509d52a91e92ea17c94a5bdff0bab5fef` for AMD64 and ARM64. Cube stays on v1.8.26 and AgentEnv stays on v0.1.29.
+- After a Helm upgrade with the Cube overlay, run `python3 -B kubecube-chart/hack/cube/verify_cloud_ide.py` from the workspace root with the target kubeconfig and `EXPECTED_CUBE_CONTEXT` set. It checks the running workloads and the active console entry script.
+
+# Chart 1.1.117
+
+- Keep effective denials ahead of mandatory review across session operations, including Helm. Pin Cube v1.8.26.
+
+# Chart 1.1.116
+
+- Show inherited session grants and defer unresolved targets in previews. Preserve environment labels during approval.
+- Pin frontend v1.3.40, Cube v1.8.25 and MCP v0.1.12.
+
+# Chart 1.1.115
+
+- Pin Cube v1.8.24 to serialize Helm session approval snapshots and controller reconciliation.
+
+# Chart 1.1.114
+
+- Move Helm into workspace application delivery. User-confirmed operations use existing permissions. Agent operations follow session policy.
+- Pin frontend v1.3.39, Cube v1.8.23 and MCP v0.1.11. Finish any pending workspace Helm approvals before upgrading.
+
+# Chart 1.1.111
+
+- Preserve the Cube v1.8.21 image deployed with 1.1.110 when enabling the Helm console and its nginx route.
+
+# Chart 1.1.110
+
+- Use session permissions for ordinary writes, retain sandbox isolation in Warden, and update resources created by Cube without taking over fields from other managers. Pin Cube v1.8.21.
+
+# Chart 1.1.109
+
+- Combine the merged Helm console with the Cube v1.8.20, Warden v1.8.4 and MCP v0.1.9 images already deployed on the Cube pivot.
+
+# Chart 1.1.108
+
+- Pin the AMD64 console built from 4e9893cf with workspace Helm management, platform governance and the merged session permission changes.
+
+# Chart 1.1.107
+
+- Pin AgentEnv and the tool exporter to the existing v0.1.28 release in the Cube overlay. Keep the Helm console, Cube and MCP image references from 1.1.106.
+
+# Chart 1.1.106
+
+- Update Cube to v1.8.19 and MCP to v0.1.8 for session approval of resource apply and delete.
+
 # Chart 1.1.105
 
 - Update Parallels ARM64 images for resource group approval and target-aware session previews.
@@ -41,6 +106,78 @@ Charts 1.1.103 and 1.1.104 are independent acceptance versions. Their fixes were
 # Chart 1.1.97
 
 - Pin the AMD64 console with the session permission, target preview and approval reset fixes.
+
+# Chart 1.1.96
+
+- Support one-use HTTPS ticket exchange and streaming VS Code assets on an optional wildcard host. The default console path stays enabled. Use a single AgentEnv replica and a matching certificate.
+- Add a read-only [post-upgrade check](hack/cube/verify_cloud_ide.py) for the repository Chart and enabled Cube overlay. From the repository root, set `KUBECONFIG` and `EXPECTED_CUBE_CONTEXT` for the reviewed cluster, then run `python3 -B kubecube-chart/hack/cube/verify_cloud_ide.py` with PyYAML, Helm 3 and kubectl installed. Check the HTTPS health endpoints separately.
+
+The [Cube overlay](values/envs/cube.yaml) pins these Cloud IDE images for Chart 1.1.96.
+
+- `agentenv:v0.1.28@sha256:bd05402e5ba66b212caa7d731565510aa2dcd643b6928d3a2a0ab13585780883`
+- `agentenv-envd:v0.1.10@sha256:b204cbfeed53931e8fd0c5caa980771c1850c67757fb0f09ca97b422646cbb4e`
+- `agentenv-ide-vscode:v0.1.4@sha256:d0e5cee2c775a50ce87156f06ebc1ba87262984250ea50546e18bd6eb9c2f6e6`
+- `frontend:v1.3.31-amd64@sha256:2b7939f88e232d9510aa298df82c723b00ca84213051f81416beb398aaa0928e`
+
+# Chart 1.1.95
+
+- Keep the verification port in the environment NetworkPolicy when VS Code starts or stops and when AgentEnv reapplies the policy. Only environments configured for formal QA receive this port.
+
+The [Cube overlay](values/envs/cube.yaml) pins these Cloud IDE images for Chart 1.1.95.
+
+- `agentenv:v0.1.27@sha256:238b63567b25194afc35ee390153f570ed4bdf84a6ca0b0f75ee2163ef352208`
+- `agentenv-envd:v0.1.10@sha256:b204cbfeed53931e8fd0c5caa980771c1850c67757fb0f09ca97b422646cbb4e`
+- `agentenv-ide-vscode:v0.1.4@sha256:d0e5cee2c775a50ce87156f06ebc1ba87262984250ea50546e18bd6eb9c2f6e6`
+- `frontend:v1.3.31-amd64@sha256:2b7939f88e232d9510aa298df82c723b00ca84213051f81416beb398aaa0928e`
+
+# Chart 1.1.94
+
+- Use agentenv v0.1.25 to preview and reset pooled IDEs through the orchestrator that owns the active lease. Reject mismatches before changing environment state.
+
+The [Cube overlay](values/envs/cube.yaml) pins these Cloud IDE images for Chart 1.1.94.
+
+- `agentenv:v0.1.25@sha256:6064605885273fa6ad69c5aa226651a6b52fd67f5f4ff2c97f3a43c18aeb45a3`
+- `agentenv-envd:v0.1.10@sha256:b204cbfeed53931e8fd0c5caa980771c1850c67757fb0f09ca97b422646cbb4e`
+- `agentenv-ide-vscode:v0.1.4@sha256:d0e5cee2c775a50ce87156f06ebc1ba87262984250ea50546e18bd6eb9c2f6e6`
+- `frontend:v1.3.31-amd64@sha256:2b7939f88e232d9510aa298df82c723b00ca84213051f81416beb398aaa0928e`
+
+# Chart 1.1.93
+
+- Use agentenv-ide-vscode v0.1.4. Include the extension identity, version and display name in the Simplified Chinese language pack index so the workbench can load remote extensions. Repair incomplete indexes on IDE startup.
+
+# Chart 1.1.92
+
+- Use agentenv-ide-vscode v0.1.3. Remove references to missing browser entry points from installed extension manifests when Node.js bundles are available.
+
+# Chart 1.1.91
+
+- Use agentenv v0.1.24 to serialize IDE and formal QA starts for each environment. Wait for terminating IDE Pods to exit before admitting QA.
+
+# Chart 1.1.90
+
+- Use agentenv v0.1.23 for the controller and tools initializer. Keep short-timeout IDEs active while the workbench is connected and recheck activity before idle cleanup.
+- Prefix new pooled StatefulSet claim templates with the environment ID so normal teardown removes dynamically provisioned volumes.
+- Set `appVersion` to `1.8.14` to match the Cube overlay. The default control plane image remains `cube:v1.8.13-amd64`.
+
+# Chart 1.1.89
+
+- Use agentenv v0.1.22 for the controller and tools initializer. New IDE pods report readiness only after code-server responds on loopback.
+
+# Chart 1.1.88
+
+- Use agentenv-ide-vscode v0.1.2. Index the offline Simplified Chinese language pack in the mounted user data directory before starting the workbench.
+
+# Chart 1.1.87
+
+- Use agentenv v0.1.21 for the controller and tool initializer. Pass the configured Cloud IDE policy to the shared TTL reaper.
+- Use envd v0.1.10 for the final WebSocket hop to code-server and agentenv-ide-vscode v0.1.1 for the Simplified Chinese workbench.
+
+# Chart 1.1.86
+
+- Reuse the externally managed agentenv-assistant Secret, Service and NetworkPolicy on Cube without changing their ownership.
+- Add the optional AgentEnv VS Code companion, workspace storage settings, resource profiles, idle timeout, access checks and an IDE-specific streaming proxy.
+- Align the Cube overlay with release 1.1.85 revision 90 for cube v1.8.14-amd64 and mcp v0.1.5-amd64. Keep the existing Ubuntu runtime v0.1.8.
+- Update frontend to v1.3.31-amd64, agentenv and the tools initializer to v0.1.20, envd to v0.1.9 and add agentenv-ide-vscode v0.1.0.
 
 # Chart 1.1.86
 

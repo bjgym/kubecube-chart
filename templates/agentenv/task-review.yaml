@@ -1,0 +1,65 @@
+{{- if eq (include "kubecube.agentenvEnabled" .) "true" }}
+{{- $ide := default dict .Values.agentenv.cloudIDE }}
+{{- $sources := dig "taskReviewNamespaces" (list) (default dict $ide.lifecycle) }}
+{{- if not (kindIs "slice" $sources) }}
+{{- fail "agentenv.cloudIDE.lifecycle.taskReviewNamespaces must be a list" }}
+{{- end }}
+{{- if $sources }}
+{{- $mode := include "kubecube.agentenvCredentialMode" . }}
+{{- $release := include "kubecube.namespace" . }}
+{{- $local := eq (include "kubecube.agentenvLocalOrchestrator" .) "true" }}
+{{- $workspace := include "kubecube.agentenvLocalNamespace" . }}
+{{- $extra := list }}
+{{- if eq (include "kubecube.agentenvAIPoolWithManagedIdentity" .) "true" }}
+{{- $extra = splitList "," (include "kubecube.agentenvAISourceNamespaces" .) }}
+{{- end }}
+{{- $seen := dict }}
+{{- range $ns := $sources }}
+{{- if or (not (kindIs "string" $ns)) (not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $ns)) (eq $ns $release) (hasPrefix "kube-" $ns) (hasKey $seen $ns) }}
+{{- fail "taskReviewNamespaces contains an invalid, reserved or duplicate namespace" }}
+{{- end }}
+{{- $_ := set $seen $ns true }}
+{{- $sa := and $local (or (eq $ns $workspace) (has $ns $extra)) }}
+{{- $user := and (eq $mode "managed") (has $ns (default (list) $.Values.agentenv.cubeServiceAccount.sharedNamespaces)) }}
+{{- if and $local (has $ns (splitList "," (include "kubecube.agentenvLocalNamespacePool" $))) }}
+{{- fail "taskReviewNamespaces cannot include a placement pool namespace" }}
+{{- end }}
+{{- if ne $mode "explicit" }}
+{{- if not (or $sa $user) }}
+{{- fail (printf "taskReviewNamespaces must name a configured source workspace, got %q" $ns) }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agentenv-task-review
+  namespace: {{ $ns | quote }}
+rules:
+  - apiGroups: ["authorization.k8s.io"]
+    resources: ["localsubjectaccessreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agentenv-task-review
+  namespace: {{ $ns | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agentenv-task-review
+subjects:
+  {{- if $sa }}
+  - kind: ServiceAccount
+    name: {{ include "kubecube.agentenvLocalServiceAccountName" $ }}
+    namespace: {{ $release }}
+  {{- end }}
+  {{- if $user }}
+  - kind: User
+    apiGroup: rbac.authorization.k8s.io
+    name: {{ include "kubecube.agentenvServiceUser" $ }}
+  {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

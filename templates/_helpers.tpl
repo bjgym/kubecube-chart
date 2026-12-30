@@ -231,6 +231,28 @@ false
 {{- end -}}
 {{- end -}}
 
+{{/* Older releases can omit cloudIDE entirely under --reuse-values. */}}
+{{- define "kubecube.agentenvCloudIDEEnabled" -}}
+{{- $ide := default dict .Values.agentenv.cloudIDE -}}
+{{- $vscode := default dict (default dict $ide.providers).vscode -}}
+{{- and (eq (include "kubecube.valueEnabled" $ide.enabled) "true") (eq (include "kubecube.valueEnabled" (dig "enabled" true $vscode)) "true") -}}
+{{- end -}}
+
+{{/* The same bare DNS suffix is used by the ticket issuer and nginx. */}}
+{{- define "kubecube.agentenvIDEDomain" -}}
+{{- if and (eq (include "kubecube.agentenvEnabled" .) "true") (eq (include "kubecube.agentenvCloudIDEEnabled" .) "true") -}}
+{{- $access := default dict .Values.agentenv.cloudIDE.access -}}
+{{- $domain := default "" $access.domain | trim | lower | trimSuffix "." -}}
+{{- if $domain -}}
+{{- $label := "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?" -}}
+{{- if or (gt (len $domain) 253) (not (regexMatch (printf "^%s([.]%s)+$" $label $label) $domain)) -}}
+{{- fail "agentenv.cloudIDE.access.domain must be a bare DNS suffix, e.g. ide.example.com" -}}
+{{- end -}}
+{{- $domain -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{/*
 AgentEnv's service credential mode:
   explicit - the operator supplied cubeServiceAccount.accessKey and secretKey
