@@ -1,10 +1,21 @@
-# Chart 1.1.104
+Charts 1.1.103 and 1.1.104 are independent acceptance versions. Their fixes were independently verified and do not include the workspace Helm changes.
+
+# Chart 1.1.104 (independent verification)
 
 - Check the approvals subresource when showing change request actions in the console.
 
-# Chart 1.1.103
+# Chart 1.1.103 (independent verification)
 
 - Allow change requests to enter Pending and omit the password hash from user creation audits.
+
+# Chart 1.1.103-helm.2
+
+- Update the published AMD64 Cube and frontend images to `v1.8.16-helm.2862415f-amd64` and `v1.3.35-helm.b0df2f1-amd64`.
+
+# Chart 1.1.103-helm.1
+
+- Allow Helm workspace actions to wait for readiness and accept base64-encoded offline charts through the console proxy.
+- To enable workspace Helm, supply the corresponding Cube and frontend images through `global.images.kubecube` and `global.images.frontend`. The default published image pins are unchanged.
 
 # Chart 1.1.102
 
