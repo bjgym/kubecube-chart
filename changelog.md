@@ -1,3 +1,7 @@
+# Chart 1.1.104
+
+- Update Parallels ARM64 images for resource group approval and target-aware session previews.
+
 # Chart 1.1.103
 
 - Update Parallels ARM64 images for session permissions, effective previews and live MCP refresh.
