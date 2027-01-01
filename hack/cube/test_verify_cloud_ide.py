@@ -5,17 +5,34 @@ from copy import deepcopy
 import io
 import json
 import os
+from pathlib import Path
 import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_cloud_ide as check
 
 
 ENTRY = '<script type="module" src="/assets/index-FJ2a_9.js"></script>'
 BUNDLE = "agentenv-cloud-ide- /ide/vscode/start /ide/vscode/stop /ide/vscode/ticket"
+CHART = Path(__file__).resolve().parents[2]
+HARDENED_SECURITY_CONTEXT = {
+    "runAsNonRoot": True,
+    "runAsUser": 1000,
+    "allowPrivilegeEscalation": False,
+    "readOnlyRootFilesystem": True,
+    "capabilities": {"drop": ["ALL"]},
+    "seccompProfile": {"type": "RuntimeDefault"},
+}
+PREWARM_RESOURCES = {
+    "requests": {"cpu": "5m", "memory": "16Mi"},
+    "limits": {"cpu": "50m", "memory": "64Mi"},
+}
 
 
 class FrontendAssets(unittest.TestCase):
@@ -184,6 +201,103 @@ class VerifyCloudIDE(unittest.TestCase):
         with self.assertRaises(SystemExit) as error:
             check.main()
         self.assertEqual(str(error.exception), "Cloud IDE check failed: helm")
+
+
+class IDEPrewarmChart(unittest.TestCase):
+    def render(self, cloud_ide_enabled=True, vscode_enabled=True, prewarm=None, agentenv=None):
+        values = {
+            "global": {"componentsEnable": {"kubecube": "true", "agentenv": "true"}},
+            "agentenv": {
+                "cloudIDE": {
+                    "enabled": cloud_ide_enabled,
+                    "providers": {"vscode": {"enabled": vscode_enabled}},
+                    "prewarm": prewarm if prewarm is not None else {"enabled": False},
+                }
+            },
+        }
+        if agentenv:
+            values["agentenv"].update(agentenv)
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as handle:
+            yaml.safe_dump(values, handle)
+            path = handle.name
+        try:
+            output = subprocess.check_output(
+                ["helm", "template", "prewarm", str(CHART), "-n", "kubecube-system", "-f", path],
+                text=True, stderr=subprocess.PIPE)
+        finally:
+            os.unlink(path)
+        return [doc for doc in yaml.safe_load_all(output) if isinstance(doc, dict)]
+
+    def daemonsets(self, docs):
+        return [doc for doc in docs if doc.get("kind") == "DaemonSet"
+                and doc.get("metadata", {}).get("name") == "agentenv-ide-prewarm"]
+
+    def test_default_is_absent(self):
+        self.assertFalse(self.daemonsets(self.render()))
+
+    def test_enabled_daemonset_is_hardened_and_matches_ide_image(self):
+        docs = self.render(prewarm={"enabled": True})
+        matches = self.daemonsets(docs)
+        self.assertEqual(len(matches), 1)
+        daemonset = matches[0]
+        self.assertEqual(daemonset["metadata"]["namespace"], "kubecube-system")
+        self.assertEqual(daemonset["metadata"]["labels"], {
+            "app": "agentenv-ide-prewarm",
+            "kubecube.io/app": "agentenv",
+            "agentenv.kubecube.io/role": "ide-prewarm",
+        })
+        pod = daemonset["spec"]["template"]["spec"]
+        self.assertIs(pod["automountServiceAccountToken"], False)
+        init = pod["initContainers"][0]
+        self.assertEqual(init["name"], "prewarm-ide-vscode")
+        self.assertIn("agentenv-ide-vscode:", init["image"])
+        self.assertEqual(init["command"], ["sh", "-c", "exit 0"])
+        self.assertEqual(init["securityContext"], HARDENED_SECURITY_CONTEXT)
+        self.assertEqual(init["resources"], PREWARM_RESOURCES)
+        hold = pod["containers"][0]
+        self.assertEqual(hold["name"], "hold")
+        self.assertTrue(hold["image"].endswith("/busybox:1.36"))
+        self.assertEqual(
+            hold["command"],
+            ["sh", "-c", "trap 'exit 0' TERM INT; while true; do sleep 3600 & wait $!; done"])
+        self.assertEqual(hold["securityContext"], HARDENED_SECURITY_CONTEXT)
+        self.assertEqual(hold["resources"], PREWARM_RESOURCES)
+        deployment = next(doc for doc in docs if doc.get("kind") == "Deployment"
+                          and doc["metadata"]["name"] == "agentenv")
+        env = {item["name"]: item.get("value")
+               for item in deployment["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertEqual(init["image"], env["IDE_VSCODE_IMAGE"])
+
+    def test_ide_image_override_is_resolved(self):
+        override = "registry.example/ide-vscode:custom"
+        docs = self.render(prewarm={"enabled": True}, agentenv={"ideVscodeImage": override})
+        daemonset = self.daemonsets(docs)[0]
+        self.assertEqual(daemonset["spec"]["template"]["spec"]["initContainers"][0]["image"], override)
+        deployment = next(doc for doc in docs if doc.get("kind") == "Deployment"
+                          and doc["metadata"]["name"] == "agentenv")
+        env = {item["name"]: item.get("value")
+               for item in deployment["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertEqual(env["IDE_VSCODE_IMAGE"], override)
+
+    def test_disabled_cloud_ide_or_vscode_is_absent(self):
+        self.assertFalse(self.daemonsets(self.render(cloud_ide_enabled=False, prewarm={"enabled": True})))
+        self.assertFalse(self.daemonsets(self.render(vscode_enabled=False, prewarm={"enabled": True})))
+
+    def test_omitted_cloud_ide_subkeys_do_not_fail(self):
+        docs = self.render(agentenv={"cloudIDE": None})
+        self.assertFalse(self.daemonsets(docs))
+
+    def test_node_selector_and_tolerations_are_propagated(self):
+        node_selector = {"kubernetes.io/os": "linux", "pool": "ide"}
+        tolerations = [{"key": "dedicated", "operator": "Equal", "value": "ide", "effect": "NoSchedule"}]
+        docs = self.render(prewarm={
+            "enabled": True,
+            "nodeSelector": node_selector,
+            "tolerations": tolerations,
+        })
+        pod = self.daemonsets(docs)[0]["spec"]["template"]["spec"]
+        self.assertEqual(pod["nodeSelector"], node_selector)
+        self.assertEqual(pod["tolerations"], tolerations)
 
 
 if __name__ == "__main__":

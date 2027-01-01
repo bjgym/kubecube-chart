@@ -9,4 +9,47 @@ global:
 frontend:
   image: ""
 agentenv:
+  ideVscodeImage: ""
   toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:v1.9.7-arm64@sha256:8e279fe1b138e7956089a4bb04a218184665c4b09ac6f68963bc1ea6042ca514
+  cloudIDE:
+    enabled: true
+    providers:
+      vscode:
+        enabled: true
+        openVSXGalleryURL: "https://open-vsx.org/vscode/gallery"
+        openVSXItemURL: "https://open-vsx.org/vscode/item"
+    # Managed workspaces remain available when the companion IDE is disabled.
+    workspace:
+      pvcEnabled: true
+      defaultSize: "10Gi"
+      # Empty inherits global.storageClass, then the cluster default.
+      storageClassName: ""
+    resources:
+      defaultProfile: "standard"
+      profiles:
+        light:
+          requests: { cpu: "100m", memory: "256Mi" }
+          limits: { cpu: "1", memory: "1536Mi" }
+        standard:
+          requests: { cpu: "250m", memory: "512Mi" }
+          limits: { cpu: "2", memory: "3Gi" }
+        enhanced:
+          requests: { cpu: "500m", memory: "1Gi" }
+          limits: { cpu: "3", memory: "4Gi" }
+    lifecycle:
+      idleTimeoutMinutes: 60
+      # Open WebSocket sessions must recheck access at least once per minute.
+      permissionRecheckSeconds: 60
+    access:
+      allowSameOrigin: true
+      # Optional independent domain, e.g. ide.example.com.
+      domain: ""
+    # Reserved for workspace snapshots and node image prewarming.
+    archive:
+      enabled: false
+      prefix: "workspaces/"
+      maxRevisions: 5
+      maxBytes: 5368709120
+      aiPoolHoldMinutes: 120
+    prewarm:
+      enabled: false

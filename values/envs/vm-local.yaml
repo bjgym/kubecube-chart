@@ -11,22 +11,46 @@ global:
     ingressController: "false"
     localPathStorage: "false"
     metricServer: "true"
-  # Local VM arm64 image overrides for services changed since 2026-12-24 (commit 1ef21467).
+  # Local VM arm64 overrides for non-AgentEnv services plus formal dual-arch
+  # AgentEnv & console images pinned by index digest.
   images:
     kubecube: docker-hub.gitee.work/gitee-test/cube:vm-1ef21467-arm64
     mcp: docker-hub.gitee.work/gitee-test/mcp:vm-1ef21467-arm64
     warden: docker-hub.gitee.work/gitee-test/warden:vm-1ef21467-arm64
     audit: docker-hub.gitee.work/gitee-test/audit:vm-1ef21467-arm64
-    frontend: docker-hub.gitee.work/gitee-test/frontend:vm-1ef21467-arm64
-    agentenv: docker-hub.gitee.work/gitee-test/agentenv:vm-1ef21467-arm64
-    envd: docker-hub.gitee.work/gitee-test/agentenv-envd:vm-1ef21467-arm64
-    agentenvRuntimeUbuntu: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:vm-1ef21467-arm64
-    agentenvRuntimeWork: docker-hub.gitee.work/gitee-test/agentenv-runtime-work:vm-1ef21467-arm64
+    cloudshell: docker-hub.gitee.work/gitee-test/cloudshell:v1.2.6
+    webconsole: docker-hub.gitee.work/gitee-test/webconsole:v1.3.0
+    netmgmt: docker-hub.gitee.work/gitee-test/netmgmt:v0.1.1
+    frontend: docker-hub.gitee.work/gitee-test/frontend:v1.3.58@sha256:18c0306ef3e37f43f647c070d0dc137c915ecb7af92d4b5351751eab23fbd4b0
+    agentenv: docker-hub.gitee.work/gitee-test/agentenv:v0.1.35@sha256:2e03f0938243e26df223d2e4cce272b22429f82dc4fdc57fbab1f48e283f7860
+    envd: docker-hub.gitee.work/gitee-test/agentenv-envd:v0.1.11@sha256:f8c315e512f33d8e28290161765465b4ff5693b46f633803cc423b08fbddfd7f
+    agentenvBrowser: docker-hub.gitee.work/gitee-test/agentenv-browser:v0.1.2@sha256:eec0f273d6aca87fbdb91ba8b13c0473f2fdaa929266b5df3be38c18fa13ee2e
+    agentenvIdeVscode: docker-hub.gitee.work/gitee-test/agentenv-ide-vscode:v0.1.6@sha256:e311edbcaae9c17f991be92e8a8283019bc9af5d3d25c751642584e389f0b0f7
+    agentenvRuntimeUbuntu: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.10@sha256:d3a5b7d9779e64140d570fe6421b70fda76625d0a8b54354d492d87727b28eb2
+    agentenvRuntimeWork: docker-hub.gitee.work/gitee-test/agentenv-runtime-work:vm-cb-1ef21467-arm64
+    agentenvRuntimeCodeBrowser: docker-hub.gitee.work/gitee-test/agentenv-runtime-code-browser:vm-cb-1ef21467-arm64
 
 netmgmt:
   policyProfile: calico
 
+frontend:
+  image: ""
+
 agentenv:
+  image: ""
+  envdImage: ""
+  ideVscodeImage: ""
+  browserImage: ""
+  toolsInitImage: docker-hub.gitee.work/gitee-test/agentenv:v0.1.35@sha256:2e03f0938243e26df223d2e4cce272b22429f82dc4fdc57fbab1f48e283f7860
+  toolsRuntimeImage: docker-hub.gitee.work/gitee-test/agentenv-runtime-ubuntu:v0.1.10@sha256:d3a5b7d9779e64140d570fe6421b70fda76625d0a8b54354d492d87727b28eb2
+  cloudIDE:
+    enabled: true
+  codeBrowser:
+    enabled: true
+  local:
+    enabled: true
+    namespace: agentenv-workloads
+    serviceAccountName: agentenv-orchestrator
   cubeServiceAccount:
     create: false
     existingSecret: agentenv-secrets
@@ -48,9 +72,9 @@ agentenv:
       source: file
       platforms:
         - linux/arm64
-      catalog: vm-m2-arm64-ng0nys
-      importClaim: mise-layout-m2-ng0nys
+      catalog: vm-m2-arm64-ide-v1
+      importClaim: mise-layout-m2-ide-v1
       importFile: index.json
       oci:
-        digest: sha256:79f4c6c970a6acd20417899258e3a7359bf75d6c34f4090cdba6d53f832cb4f1
+        digest: sha256:7271722092bce7f54dc17043183b5111168d1f0348c23306b52685c6b3f2ed10
     presets: []

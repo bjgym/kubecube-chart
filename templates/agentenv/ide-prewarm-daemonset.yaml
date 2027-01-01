@@ -1,0 +1,88 @@
+{{- $agentenv := default dict .Values.agentenv -}}
+{{- $ide := default dict $agentenv.cloudIDE -}}
+{{- $vscode := default dict (default dict $ide.providers).vscode -}}
+{{- $prewarm := default dict $ide.prewarm -}}
+{{- if and
+  (eq (include "kubecube.agentenvEnabled" .) "true")
+  (eq (include "kubecube.valueEnabled" $ide.enabled) "true")
+  (eq (include "kubecube.valueEnabled" $vscode.enabled) "true")
+  (eq (include "kubecube.valueEnabled" $prewarm.enabled) "true") }}
+{{- $global := default dict .Values.global -}}
+{{- $images := default dict $global.images -}}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: agentenv-ide-prewarm
+  namespace: {{ template "kubecube.namespace" . }}
+  labels:
+    app: agentenv-ide-prewarm
+    kubecube.io/app: agentenv
+    agentenv.kubecube.io/role: ide-prewarm
+spec:
+  selector:
+    matchLabels:
+      app: agentenv-ide-prewarm
+      agentenv.kubecube.io/role: ide-prewarm
+  template:
+    metadata:
+      labels:
+        app: agentenv-ide-prewarm
+        kubecube.io/app: agentenv
+        agentenv.kubecube.io/role: ide-prewarm
+    spec:
+      automountServiceAccountToken: false
+      {{- with $prewarm.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $prewarm.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: prewarm-ide-vscode
+          image: {{ include "kubecube.hubImage" (dict "name" (default "" $images.agentenvIdeVscode) "override" (default "" $agentenv.ideVscodeImage) "root" .) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "exit 0"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: "5m"
+              memory: "16Mi"
+            limits:
+              cpu: "50m"
+              memory: "64Mi"
+      containers:
+        - name: hold
+          image: {{ include "kubecube.hubImage" (dict "name" (default "busybox:1.36" $images.mcpSmoke) "override" "" "root" .) | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "trap 'exit 0' TERM INT; while true; do sleep 3600 & wait $!; done"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: "5m"
+              memory: "16Mi"
+            limits:
+              cpu: "50m"
+              memory: "64Mi"
+{{- end }}

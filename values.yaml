@@ -130,8 +130,8 @@ global:
 
   # Bare names use the hub (docker-hub.gitee.work/gitee-test).
   images:
-    frontend: frontend:v1.3.44
-    kubecube: cube:v1.8.29-amd64
+    frontend: frontend:v1.3.58
+    kubecube: cube:v1.8.30-amd64
     warden: warden:v1.8.4
     wardenInit: warden-init:v1.8.2
     dependenceJob: warden-dependence:v1.2.0
@@ -139,12 +139,12 @@ global:
     webconsole: webconsole:v1.3.1
     cloudshell: cloudshell:v1.2.7
     netmgmt: netmgmt:v0.1.3
-    mcp: mcp:v0.1.14-amd64
-    agentenv: agentenv:v0.1.29
-    envd: agentenv-envd:v0.1.10
-    agentenvBrowser: agentenv-browser:v0.1.1
-    agentenvIdeVscode: agentenv-ide-vscode:v0.1.4
-    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.8
+    mcp: mcp:v0.1.15-amd64
+    agentenv: agentenv:v0.1.35
+    envd: agentenv-envd:v0.1.11
+    agentenvBrowser: agentenv-browser:v0.1.2
+    agentenvIdeVscode: agentenv-ide-vscode:v0.1.6
+    agentenvRuntimeUbuntu: agentenv-runtime-ubuntu:v0.1.10
     agentenvRuntimeWork: agentenv-runtime-work:v0.1.3
     agentenvPostgres: postgres:16-alpine
     agentenvCoreDNS: coredns:v1.11.1
@@ -545,6 +545,9 @@ mcp:
   #      cpu: 100m
   #      memory: 128Mi
   sandbox:
+    # Exact member names with verified NetworkPolicy enforcement, restricted
+    # Pod Security and workload isolation. No replica workloads by default.
+    isolatedClusters: []
     # Empty allowedRegistries allows only the effective platform registry host.
     allowEgress: false
     allowedRegistries: []
@@ -637,9 +640,15 @@ agentenv:
       maxRevisions: 5
       maxBytes: 5368709120
       aiPoolHoldMinutes: 120
-    # Reserved for node image prewarming.
+    # Optional node image prewarm DaemonSet for the companion Cloud IDE. Rendered
+    # only when agentenv, cloudIDE, the vscode provider and this switch are all
+    # enabled; disabled by default.
     prewarm:
       enabled: false
+      # Optional scheduling constraints for the prewarm DaemonSet. Empty keeps
+      # the cluster's default scheduling behavior.
+      nodeSelector: {}
+      tolerations: []
   # The control plane alone reads the archive secret. Use a private bucket and
   # credentials restricted to the configured prefixes. The endpoint must use HTTPS.
   archive:

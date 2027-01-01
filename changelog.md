@@ -1,4 +1,87 @@
+# Chart 1.1.135
+
+- Pin dual-arch (`linux/amd64`, `linux/arm64`) console `frontend:v1.3.58@sha256:18c0306ef3e37f43f647c070d0dc137c915ecb7af92d4b5351751eab23fbd4b0` fixing tenant switching redirect on `/control/agentenv/llm`, showing only `租户` in the top scope bar on that route, filtering `LLM Provider` rows by selected tenant, and tightening table column widths (`scroll.x: 960`).
+
+# Chart 1.1.134
+
+- Add `POST /v1/llm/providers/fetch-models` (OpenAI/Anthropic upstream model-list proxy with SSRF guard, same-origin key reuse, cross-host redirect blocking, and 2 MiB response cap).
+- Streamline `LLM 配置` (rename `LLM Provider` / `客户端协议` / `默认 Base URL` / `上游格式`, move environment selector and troubleshooting popover into `环境虚拟 LLM Key`, move `全平台小助手基础环境模板` to `环境模板`, hide `gemini`, remove duplicate `上游协议` in compatible routes with blank default Base URL, add `FetchModelsModal` merge-append UI, default new/fetched `context_window` to `1000000`).
+- Pin formal dual-arch (`linux/amd64`, `linux/arm64`) images:
+  - `frontend:v1.3.57@sha256:7b7226f5f2ac3a862ff0cbf8d49c01ed90bd927f975c88ee47806d89577d06a3`
+  - `agentenv:v0.1.35@sha256:2e03f0938243e26df223d2e4cce272b22429f82dc4fdc57fbab1f48e283f7860` (including `agentenv.toolsInitImage` in `values/envs/cube.yaml` and `values/envs/vm-local.yaml`)
+
+# Chart 1.1.133
+
+- Pin dual-arch (`linux/amd64`, `linux/arm64`) console `frontend:v1.3.56@sha256:22ad51c9a7773d324f4021b756383e896f1502a766061f3ef0c2c4f8c9cd50a6` tightening `镜像目录` table widths (`scroll.x: 920`) so `操作` never overlaps `引用模板`.
+
+# Chart 1.1.132
+
+- Pin dual-arch (`linux/amd64`, `linux/arm64`) console `frontend:v1.3.55@sha256:9353a5c6003e908da21ea0e717771017c0ba37f3432bf40b00079ea943f5060c` fixing `镜像目录` info banner horizontal clipping and invalidating `runtime-images` cache on template save/delete.
+
+# Chart 1.1.131
+
+- Extend `GET /v1/runtime-defaults` to expose both Chart-managed runtime image presets (`ubuntu` + `work`), add PG/MySQL migration `0032_runtime_images.up.sql`, and add dual-scope (`platform` / `tenant`) `/v1/runtime-images` CRUD APIs with `409 IMAGE_IN_USE` delete protection.
+- Unify menu/field copy to `环境模板`, add the `镜像目录` tab and grouped `RuntimeImageSelect` in the template editor, and separate `模型配置（可选）` above `开发工具链（可选）`.
+- Pin formal dual-arch (`linux/amd64`, `linux/arm64`) images:
+  - `frontend:v1.3.54@sha256:bcd66fa16ed16efbb6b4be059fc32bfc7061dc7acbba4ca673aeef643e751bb0`
+  - `agentenv:v0.1.34@sha256:6841285a472a7634330c6cca6e9bec8dd28559dae9fe1e25462fb198edcd1f02` (including `agentenv.toolsInitImage` in `values/envs/cube.yaml` and `values/envs/vm-local.yaml`)
+
+# Chart 1.1.130
+
+- Wire `integration_credential` (`auth_credential_id`) for `git_https` and `git_ssh` across environment templates, bootstrap cloning (`/workspace/.agentenv/git-auth/<index>/`, excluded from Git and S3 archives), AI pool / `dedicated_ns` managed environments, and pure-Go `POST /v1/credentials/{id}/test` connectivity probing.
+- Remove `Git 凭据 Secret` inputs from frontend template and custom create modals in favor of protocol-aware `GitCredentialSelect` and `测试连接` / `测试连通性` UI actions (backend keeps read-only backward compatibility for legacy `auth_secret_name`).
+- Pin formal dual-arch (`linux/amd64`, `linux/arm64`) images:
+  - `frontend:v1.3.53@sha256:94acda22a6fa5830d2b61ff2fd0268d56b928582d0a0d798431abad3621da0f0`
+  - `agentenv:v0.1.33@sha256:f91f0f07538216b72acbf9720ccba3505908f230a48e5dd64071c59ef2c330fb` (including `agentenv.toolsInitImage` in `values/envs/cube.yaml` and `values/envs/vm-local.yaml`)
+
+# Chart 1.1.129
+
+- Pin dual-arch (`linux/amd64`, `linux/arm64`) console `frontend:v1.3.51@sha256:eccc30bd59356997ff38f5a564851cc1635dcd79dc273c379e8da7f57d2c3904` eliminating the `类型` pill ellipsis dot (`118px`, `ellipsis: false`) and tightening `续期` spacing before `...` (`操作` `412px`).
+
+# Chart 1.1.128
+
+- Pin dual-arch (`linux/amd64`, `linux/arm64`) console `frontend:v1.3.50@sha256:4434af8a3be06d82b6aee2fc67529658ecc92ce87a1660510ee7f5ba5a96a435` unifying 「工作环境」 table styling across managed AI and custom sandbox rows (2-line symmetry, `<StatusBadge>`, calm `类型` pills, aligned fixed-slot action buttons, elastic ultrawide layout, continuous row selection background).
+
+# Chart 1.1.127
+
+- Pin dual-arch (`linux/amd64`, `linux/arm64`) console `frontend:v1.3.49@sha256:f1f26f434d49689f7832e1728e516275e182395391b378fccc6e018763390999` tightening 「工作环境」 table widths so `1280×720` and `1440×900` render cleanly with zero clipped columns or internal horizontal scrolling.
+
+# Chart 1.1.126
+
+- Publish and pin dual-arch (`linux/amd64`, `linux/arm64`) console `frontend:v1.3.48@sha256:4fa8780a09a79e88f2376f7071a7bd821c9b9f0fa293534d3be9358fe86eff5a` with unified 「工作环境」 UX (progressive 「快速创建（推荐）/ 自定义配置」 dialog with automatic pool fallback, always-visible iconified 「云端 IDE」 entry, filter pills, de-jargonized type column, and consolidated 「更多」 row menu). No backend, CRD, or `KubeCube/` changes.
+
+# Chart 1.1.125
+
+- Merge `origin/master` (`95eaba0e`, session sandbox) with Chart `1.1.123` Cloud IDE release; align `cube:v1.8.30-amd64` and `mcp:v0.1.15-amd64` with Cube rev `139` (`Chart 1.1.124`).
+- Fix `mcpgateway`/`api` tool-source proxy passing through HTTP `304 Not Modified` (instead of treating it as a `502` redirect) and skip `mise activate bash` during VS Code `VSCODE_RESOLVING_ENVIRONMENT=1` shell-env probes so custom `JAVA_HOME` overrides remain intact.
+- Pin formal dual-arch (`linux/amd64`, `linux/arm64`) images:
+  - `frontend:v1.3.47@sha256:bf218b65dbb0d796257dc49eb482af3ba6fc0b0bdd9bca43e9c0dc88acb7d99b`
+  - `agentenv:v0.1.32@sha256:d7487cffe208f841edaaaff74033496207f356de9fc82fc221b9a563557674b0`
+  - `agentenv-envd:v0.1.11@sha256:f8c315e512f33d8e28290161765465b4ff5693b46f633803cc423b08fbddfd7f`
+  - `agentenv-browser:v0.1.2@sha256:eec0f273d6aca87fbdb91ba8b13c0473f2fdaa929266b5df3be38c18fa13ee2e`
+  - `agentenv-runtime-ubuntu:v0.1.10@sha256:d3a5b7d9779e64140d570fe6421b70fda76625d0a8b54354d492d87727b28eb2`
+  - `agentenv-ide-vscode:v0.1.6@sha256:e311edbcaae9c17f991be92e8a8283019bc9af5d3d25c751642584e389f0b0f7`
+
+# Chart 1.1.124
+
+- Add `mcp.sandbox.isolatedClusters` for members with verified network and runtime isolation. The default list is empty. Follow the [session sandbox migration guide](../KubeCube/docs/session-sandbox.md) before enabling workloads.
+- Deployed externally on Cube rev `139` from `master` `95eaba0e` (`cube:v1.8.30-amd64`, `mcp:v0.1.15-amd64`, `frontend:v1.3.46`, `agentenv:v0.1.31`).
+
 Charts 1.1.103 and 1.1.104 are independent acceptance versions. Their fixes were independently verified and do not include the workspace Helm changes.
+
+# Chart 1.1.123
+
+- Publish and pin formal dual-arch (`linux/amd64`, `linux/arm64`) Cloud IDE images in `values.yaml`, `images.list`, `doc/mesh-image-build-manifest-zh_CN.md`, `values/envs/cube.yaml`, and `values/envs/vm-local.yaml`:
+  - `frontend:v1.3.45@sha256:8602dfe8e4b92e3ea380a2e8864221def83a0890b0a64389c0c1acad6e75f85f`
+  - `agentenv:v0.1.30@sha256:9f63149561b2fa3718a7d904309db2cfdbef21e61941d12ebe3f5c3e46186771`
+  - `agentenv-envd:v0.1.11@sha256:f8c315e512f33d8e28290161765465b4ff5693b46f633803cc423b08fbddfd7f`
+  - `agentenv-browser:v0.1.2@sha256:eec0f273d6aca87fbdb91ba8b13c0473f2fdaa929266b5df3be38c18fa13ee2e`
+  - `agentenv-runtime-ubuntu:v0.1.9@sha256:75dd17fbea5483abf34b2136f9a5cb10894c58104fd83dcadf08149da3defd58`
+  - `agentenv-ide-vscode:v0.1.5@sha256:c24ab66bdeaf3b8cce20f2a8b87e448c352653bf66667b987cbe5fd4e062a8b2`
+- Update `agentenv-mise` OCI `ide-presets` catalog pins (Go / Java / Python / Node, 7 VSIX per arch):
+  - Cube AMD64: `cube-m2-amd64-ide-f196db0b-1` (`sha256:41b637bce3527b0cf1a2289b781a783e93859a12acaa75edb17390e20919f98a`)
+  - VM ARM64: `vm-m2-arm64-ide-v1` (`sha256:7271722092bce7f54dc17043183b5111168d1f0348c23306b52685c6b3f2ed10`, imported via `mise-layout-m2-ide-v1`)
+- Add the optional `agentenv.cloudIDE.prewarm` DaemonSet (`templates/agentenv/ide-prewarm-daemonset.yaml`, disabled by default) using `agentenvIdeVscode` and existing `busybox:1.36`.
 
 # Chart 1.1.122
 
@@ -174,14 +257,11 @@ The [Cube overlay](values/envs/cube.yaml) pins these Cloud IDE images for Chart 
 
 # Chart 1.1.86
 
+- Align ARM64 session permissions, previews and rebuild behavior with MCP discovery.
 - Reuse the externally managed agentenv-assistant Secret, Service and NetworkPolicy on Cube without changing their ownership.
 - Add the optional AgentEnv VS Code companion, workspace storage settings, resource profiles, idle timeout, access checks and an IDE-specific streaming proxy.
 - Align the Cube overlay with release 1.1.85 revision 90 for cube v1.8.14-amd64 and mcp v0.1.5-amd64. Keep the existing Ubuntu runtime v0.1.8.
 - Update frontend to v1.3.31-amd64, agentenv and the tools initializer to v0.1.20, envd to v0.1.9 and add agentenv-ide-vscode v0.1.0.
-
-# Chart 1.1.86
-
-- Align ARM64 session permissions, previews and rebuild behavior with MCP discovery.
 
 # Chart 1.1.84
 

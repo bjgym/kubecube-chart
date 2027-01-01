@@ -154,6 +154,8 @@ spec:
               value: {{ join "," (default (list (include "kubecube.effectiveRegistryHost" .)) .Values.mcp.sandbox.allowedRegistries) | quote }}
             - name: MCP_SMOKE_IMAGE
               value: {{ include "kubecube.hubImage" (dict "name" .Values.global.images.mcpSmoke "override" .Values.mcp.sandbox.smokeImage "root" .) | quote }}
+            - name: MCP_SANDBOX_ISOLATED_CLUSTERS
+              value: {{ join "," .Values.mcp.sandbox.isolatedClusters | quote }}
             - name: MCP_SANDBOX_ALLOW_EGRESS
               value: {{ .Values.mcp.sandbox.allowEgress | quote }}
           livenessProbe:
